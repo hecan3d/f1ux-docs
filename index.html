@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // LANGUAGE SPECIFICATION v1.0</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / INDEX</span></div>
+        <div>EXTENSIONS: <span class="hl">.f1x .f1xh .f1xproj .f1xlib</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="hero-grid">
+            <div class="hero-main">
+                <div class="hero-kicker">// SYSTEM, AI &amp; GAME PROGRAMMING LANGUAGE</div>
+                <h1>F1ux Language Specification</h1>
+                <p>Статически типизированный компилируемый язык с синтаксисом на отступах и нативной генерацией машинного кода x86-64. Создан для высокоскоростных вычислений ИИ, 2D/3D игр и аппаратно-ускоренных графических интерфейсов без сборщика мусора.</p>
+            </div>
+            <div class="spec-strip">
+                <div class="spec-cell">
+                    <div class="spec-label">ARCHITECTURE</div>
+                    <div class="spec-val">x86-64 Native</div>
+                </div>
+                <div class="spec-cell">
+                    <div class="spec-label">MEMORY MODEL</div>
+                    <div class="spec-val">Zero-GC / Arenas</div>
+                </div>
+                <div class="spec-cell">
+                    <div class="spec-label">VECTORIZATION</div>
+                    <div class="spec-val">AVX2 / FMA 32B</div>
+                </div>
+                <div class="spec-cell">
+                    <div class="spec-label">GRAPHICS BACKEND</div>
+                    <div class="spec-val">GPU Batch + UI</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-label">// CHAPTERS DIRECTORY [01 — 10]</div>
+        <div class="chapters-grid" id="grid-container">
+            <a class="chapter-card" href="chapters/01-intro.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 01]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Введение и структура проекта</h3>
+                    <p>Философия F1ux, устройство компилятора под x86-64, модель без сборщика мусора и назначение файлов .f1x, .f1xh, .f1xproj, .f1xlib.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/02-types.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 02]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Основные типы данных и переменные</h3>
+                    <p>Правила отступов (4 пробела), объявление переменных let, вывод типов, константы const, скаляры i32/f32/bool, строки и указатели.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/03-operators.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 03]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Арифметика, логика и побитовые операции</h3>
+                    <p>Базовая математика (+, -, *, /, %, **), составное присваивание, сравнения, логика and/or/not, побитовые сдвиги и матричное умножение @.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/04-control-flow.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 04]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Условия, циклы и управление потоком</h3>
+                    <p>Ветвления if / elif / else, тернарные выражения, циклы по диапазонам (0..10, 0..=10, step), циклы while и управление break/continue.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/05-functions.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 05]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Функции и модульность</h3>
+                    <p>Объявление функций fn, возвращаемые значения, аргументы по умолчанию, именованные вызовы и разделение кода на модули через import.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/06-memory.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 06]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Структуры и управление памятью</h3>
+                    <p>Пользовательские структуры struct, плоская раскладка в памяти, доступ по указателю через точку и быстрые линейные арены mem.Arena.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/07-arrays-math.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 07]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Массивы, срезы и векторы (math)</h3>
+                    <p>Статические массивы arr[T, N], динамические срезы slice[T], а также векторные типы vec2/vec3/vec4 и матрицы mat4 с перегрузкой операторов.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/08-tensors-ml.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 08]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Тензоры и вычисления ИИ (ml)</h3>
+                    <p>Многомерные тензоры tensor[f32, D1, D2], проверка размерностей при сборке, SIMD AVX2/FMA, функции активации relu/softmax и сохранение весов.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/09-graphics-io.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 09]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>Графика, UI, ввод и звук (gfx)</h3>
+                    <p>Создание окна, GPU-батчинг 2D-примитивов, 3D-камера и .obj меши, встроенный Immediate Mode UI (кнопки, слайдеры), клавиатура, мышь и аудио.</p>
+                </div>
+            </a>
+
+            <a class="chapter-card" href="chapters/10-ffi-build.html">
+                <div>
+                    <div class="card-top">
+                        <span>[CHAPTER 10]</span>
+                        <span class="card-arrow">→</span>
+                    </div>
+                    <h3>FFI, внешние библиотеки и сборка</h3>
+                    <p>Совместимость с C ABI, заголовочные файлы .f1xh для вызова функций из C/C++/Rust, настройка project.f1xproj и кросс-компиляция в CLI.</p>
+                </div>
+            </a>
+        </div>
+    </div>
+</main>
+
+<script src="assets/main.js"></script>
+</body>
+</html>
