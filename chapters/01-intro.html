@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [01] // Введение и структура проекта</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [01] ВВЕДЕНИЕ И СТРУКТУРА ПРОЕКТА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [01] // ARCHITECTURE &amp; ECOSYSTEM</div>
+            <h2>Введение и структура проекта</h2>
+        </div>
+
+        <p class="text">
+            <strong>F1ux</strong> — это статически типизированный, компилируемый язык программирования общего назначения с фокусом на задачи искусственного интеллекта (ИИ/ML), 2D/3D игровую разработку и высокопроизводительные графические приложения. Язык проектировался с одной главной целью: объединить лаконичность и читаемость синтаксиса Python с предсказуемой машинной скоростью нативного C++.
+        </p>
+        <p class="text">
+            В отличие от скриптовых языков или платформ с виртуальными машинами (JVM, CLR), код на F1ux транслируется напрямую в инструкции процессора <strong>x86-64</strong>. Итоговый исполняемый файл не требует установки интерпретаторов, внешних фреймворков или тяжелых рантаймов на машину пользователя.
+        </p>
+
+        <!-- РАЗДЕЛ 1.1 -->
+        <h3 class="sub-h">1.1. Четыре базовых принципа языка</h3>
+        <ul class="tech-list">
+            <li>
+                <strong>[01] NATIVE X86-64 &amp; CROSS-COMPILATION:</strong> Компилятор поддерживает кросс-компиляцию «из коробки». Находясь на Linux, вы можете одной командой собрать готовый <code class="inl">.exe</code> для Windows или Mach-O бинарник для macOS без настройки сложных тулчейнов.
+            </li>
+            <li>
+                <strong>[02] ZERO-GC (БЕЗ СБОРЩИКА МУСОРА):</strong> В F1ux отсутствует фоновый Garbage Collector. Память управляется детерминированно через стек, линейные арены (<code class="inl">mem.Arena</code>) и ручное выделение. Это полностью исключает случайные микрофризы в игровом цикле на 144+ FPS и задержки при обучении нейросетей.
+            </li>
+            <li>
+                <strong>[03] SIMD-FIRST DATA LAYOUT:</strong> Все встроенные математические типы (<code class="inl">vec3</code>, <code class="inl">vec4</code>, <code class="inl">mat4</code>) и многомерные тензоры (<code class="inl">tensor</code>) размещаются в памяти с обязательным выравниванием по границе 32 байта, что позволяет компилятору генерировать векторные инструкции <strong>AVX2</strong> и <strong>FMA</strong>.
+            </li>
+            <li>
+                <strong>[04] BATTERIES-INCLUDED RUNTIME:</strong> Стандартный графический и математический движок (<code class="inl">libruntime</code>) пришивается к вашей программе статически. Окно с аппаратным GPU-ускорением, рендеринг примитивов, 3D-мешей и UI-кнопок запускаются в три строки кода.
+            </li>
+        </ul>
+
+        <!-- РАЗДЕЛ 1.2 -->
+        <h3 class="sub-h">1.2. Пайплайн компиляции (От исходника до бинарника)</h3>
+        <p class="text">
+            Компилятор <code class="inl">f1ux</code> написан на C++20 и построен по классической многопроходной архитектуре с разделением фронтенда и бэкенда:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>COMPILER PIPELINE ARCHITECTURE</span></div>
+            <pre>[ main.f1x + *.f1xh ]
+         │
+         ▼  1. Frontend (Lexer + Parser)
+[ Abstract Syntax Tree (AST) ]  ──► Проверка отступов (INDENT/DEDENT) и грамматики
+         │
+         ▼  2. Semantic Analyzer (Sema)
+[ Typed &amp; Verified AST ]        ──► Вывод типов (let), проверка размерностей tensor[M, N]
+         │
+         ▼  3. Backend Codegen (x86-64)
+[ Native Object File (.o/.obj) ]──► Генерация SIMD AVX2/FMA + соблюдение OS Calling Convention
+         │
+         ▼  4. Cross-Linker (lld / zig cc)
+[ Executable Binary ]           ──► Линковка main.o + libruntime.a + внешние .so/.dll/.a</pre>
+        </div>
+
+        <p class="text">
+            Особое внимание на этапе кодогенерации уделяется различиям в соглашениях о вызове функций (Calling Conventions) между операционными системами:
+        </p>
+        <table>
+            <thead>
+                <tr>
+                    <th>TARGET FLAG</th>
+                    <th>OS / FORMAT</th>
+                    <th>CALLING CONVENTION</th>
+                    <th>ТЕХНИЧЕСКИЕ ОСОБЕННОСТИ ABI</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">linux-x64</code></td>
+                    <td>Linux (ELF64)</td>
+                    <td>System V AMD64 ABI</td>
+                    <td>Целые аргументы в <code class="inl">RDI, RSI, RDX, RCX, R8, R9</code>; float/векторы в <code class="inl">XMM0–XMM7</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">windows-x64</code></td>
+                    <td>Windows (PE/COFF)</td>
+                    <td>Microsoft x64 ABI</td>
+                    <td>Аргументы в <code class="inl">RCX, RDX, R8, R9</code> и <code class="inl">XMM0–XMM3</code>; обязательный 32-байтный Shadow Space на стеке.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">macos-x64</code></td>
+                    <td>macOS (Mach-O)</td>
+                    <td>System V AMD64 ABI</td>
+                    <td>Выравнивание стека по 16 байт перед инструкцией <code class="inl">call</code>, совместимость с Cocoa/Metal рантаймом.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 1.3 -->
+        <h3 class="sub-h">1.3. Типы файлов экосистемы F1ux</h3>
+        <p class="text">
+            Вся экосистема F1ux (компилятор, консольный редактор <code class="inl">f1ux-nano</code> и графическая среда <code class="inl">F1ux Studio</code>) опирается на четыре строгих расширения файлов:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>РАСШИРЕНИЕ</th>
+                    <th>НАЗВАНИЕ</th>
+                    <th>НАЗНАЧЕНИЕ И ФОРМАТ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">.f1x</code></td>
+                    <td>F1ux Source</td>
+                    <td>Основной файл с исходным кодом. Может содержать точку входа <code class="inl">fn main():</code> (для исполняемых программ) или набор функций и структур (для подключаемых модулей).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">.f1xh</code></td>
+                    <td>F1ux Header</td>
+                    <td>Интерфейсный заголовочный файл для FFI (Foreign Function Interface). Содержит только блоки <code class="inl">extern "lib":</code> с сигнатурами функций из внешних библиотек на C, C++ или Rust. Не содержит реализации.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">.f1xproj</code></td>
+                    <td>F1ux Project</td>
+                    <td>Манифест и конфигурация сборки проекта в TOML-формате. Определяет точку входа, целевую ОС, уровень оптимизации, набор инструкций SIMD и пути к внешним библиотекам.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">.f1xlib</code></td>
+                    <td>F1ux Library</td>
+                    <td>Предварительно скомпилированный статический модуль языка (архив объектного кода + таблица экспортируемых символов), позволяющий распространять библиотеки без раскрытия исходников <code class="inl">.f1x</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 1.4 -->
+        <h3 class="sub-h">1.4. Стандартная анатомия проекта</h3>
+        <p class="text">
+            При создании нового проекта командой <code class="inl">f1ux new neural_game</code> компилятор разворачивает стандартизированную структуру директорий:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>DIRECTORY TREE // STANDARD F1UX PROJECT</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>neural_game/
+├── project.f1xproj         # Главный файл конфигурации сборки проекта
+├── src/
+│   ├── main.f1x            # Точка входа в приложение (содержит fn main)
+│   ├── physics.f1x         # Внутренний модуль (подключается через import physics)
+│   └── native_audio.f1xh   # Описание внешних C/C++ функций (import "native_audio.f1xh")
+├── libs/
+│   ├── libcustom.so        # Скомпилированная библиотека для Linux
+│   └── custom.dll          # Скомпилированная библиотека для Windows
+├── assets/
+│   ├── level.obj           # 3D-модели, текстуры (.png) и звуки (.wav)
+│   └── weights.bin         # Бинарные веса обученных нейросетей (ml.save / ml.load)
+└── build/
+    ├── linux-x64/          # Выходной нативный ELF-бинарник
+    └── windows-x64/        # Выходной автономный .exe файл</pre>
+        </div>
+
+        <h3 class="sub-h">1.5. Пример минимального проекта</h3>
+        <p class="text">
+            Чтобы убедиться, что компилятор и графический рантайм работают корректно, достаточно двух файлов — конфигурации <code class="inl">project.f1xproj</code> и точки входа <code class="inl">src/main.f1x</code>:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>project.f1xproj</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>[project]
+name = "hello_f1ux"
+version = "0.1.0"
+entry = "src/main.f1x"
+
+[build]
+target = "linux-x64"
+opt_level = 2
+simd = "avx2"</pre>
+        </div>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/main.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import ml
+
+fn main():
+    # Инициализируем окно с аппаратным GPU-ускорением
+    let win = gfx.Window("F1UX // FIRST BOOT", width = 800, height = 600, vsync = true)
+    
+    # Создаём две случайные матрицы 64x64 и перемножаем их через AVX2
+    let a = ml.randn([64, 64])
+    let b = ml.randn([64, 64])
+    let c = a @ b
+
+    print("Matrix [0, 0] result:", c[0, 0])
+
+    while win.is_open():
+        win.clear(gfx.rgb(5, 5, 5))
+        win.draw_rect(x = 300.0, y = 250.0, w = 200.0, h = 100.0, color = gfx.Color.Orange)
+        win.text("F1UX RUNTIME ACTIVE", x = 315.0, y = 292.0, size = 16.0, color = gfx.Color.Black)
+        win.present()</pre>
+        </div>
+
+        <!-- Контейнер для автоматической навигации PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>
