@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [02] // Основные типы данных и переменные</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [02] ОСНОВНЫЕ ТИПЫ ДАННЫХ И ПЕРЕМЕННЫЕ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [02] // LEXICAL STRUCTURE &amp; TYPE SYSTEM</div>
+            <h2>Основные типы данных и переменные</h2>
+        </div>
+
+        <p class="text">
+            <strong>F1ux</strong> сочетает эргономику Python с жёсткой статической типизацией C++. Каждая переменная в программе имеет строго определённый тип и размер в байтах ещё на этапе компиляции. Это позволяет компилятору размещать данные в регистрах процессора <code class="inl">x86-64</code> без упаковок в динамические объекты и без проверок типов во время выполнения.
+        </p>
+
+        <!-- РАЗДЕЛ 2.1 -->
+        <h3 class="sub-h">2.1. Лексическая структура и правила отступов</h3>
+        <p class="text">
+            В F1ux не используются фигурные скобки <code class="inl">{ }</code> для выделения блоков кода и точки с запятой <code class="inl">;</code> в конце инструкций. Вместо этого лексер компилятора отслеживает уровень вложенности с помощью виртуальных токенов <code class="inl">INDENT</code> и <code class="inl">DEDENT</code>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>[RULE 01] ДВОЕТОЧИЕ + 4 ПРОБЕЛА:</strong> Любой составной заголовок (<code class="inl">fn</code>, <code class="inl">struct</code>, <code class="inl">if</code>, <code class="inl">elif</code>, <code class="inl">else</code>, <code class="inl">for</code>, <code class="inl">while</code>, <code class="inl">extern</code>) обязан заканчиваться символом <code class="inl">:</code>, а следующая строка должна иметь отступ ровно на <strong>4 пробела</strong> глубже.
+            </li>
+            <li>
+                <strong>[RULE 02] ЗАПРЕТ СМЕШИВАНИЯ ТАБУЛЯЦИИ И ПРОБЕЛОВ:</strong> Использование символов табуляции (<code class="inl">\t</code>) для отступов вызывает ошибку лексического анализатора <code class="inl">SyntaxError: Tab indentation is forbidden</code>. Используйте только пробелы (кратные 4).
+            </li>
+            <li>
+                <strong>[RULE 03] ПЕРЕНОС ДЛИННЫХ ВЫРАЖЕНИЙ:</strong> Внутри круглых <code class="inl">( )</code> или квадратных <code class="inl">[ ]</code> скобок переносы строк и произвольные отступы игнорируются — это удобно при инициализации больших матриц или вызове функций с множеством аргументов.
+            </li>
+            <li>
+                <strong>[RULE 04] КОММЕНТАРИИ:</strong> Однострочные комментарии начинаются с символа <code class="inl">#</code> и действуют до конца строки.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>indentation_rules.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre># Корректное форматирование блоков (шаг = 4 пробела)
+fn check_threshold(val: f32, limit: f32) -> bool:
+    if val > limit:
+        return true
+    else:
+        return false
+
+# Перенос длинного списка аргументов внутри скобок (отступы свободные)
+fn create_config():
+    let result = check_threshold(
+        val = 42.5,
+        limit = 10.0
+    )</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 2.2 -->
+        <h3 class="sub-h">2.2. Идентификаторы и зарезервированные слова</h3>
+        <p class="text">
+            Имена переменных, функций, структур и модулей могут содержать латинские буквы (<code class="inl">a–z</code>, <code class="inl">A–Z</code>), цифры (<code class="inl">0–9</code>) и символ подчёркивания <code class="inl">_</code>, но не могут начинаться с цифры. Регистр символов имеет значение (<code class="inl">score</code> и <code class="inl">Score</code> — разные идентификаторы).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>КАТЕГОРИЯ</th>
+                    <th>КЛЮЧЕВЫЕ СЛОВА F1UX</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Объявления</td>
+                    <td><code class="inl">let</code>, <code class="inl">const</code>, <code class="inl">fn</code>, <code class="inl">struct</code>, <code class="inl">import</code>, <code class="inl">extern</code></td>
+                </tr>
+                <tr>
+                    <td>Управление потоком</td>
+                    <td><code class="inl">if</code>, <code class="inl">elif</code>, <code class="inl">else</code>, <code class="inl">for</code>, <code class="inl">in</code>, <code class="inl">step</code>, <code class="inl">while</code>, <code class="inl">break</code>, <code class="inl">continue</code>, <code class="inl">return</code></td>
+                </tr>
+                <tr>
+                    <td>Операторы и литералы</td>
+                    <td><code class="inl">and</code>, <code class="inl">or</code>, <code class="inl">not</code>, <code class="inl">as</code>, <code class="inl">true</code>, <code class="inl">false</code>, <code class="inl">null</code></td>
+                </tr>
+                <tr>
+                    <td>Встроенные типы</td>
+                    <td><code class="inl">i8</code>, <code class="inl">i16</code>, <code class="inl">i32</code>, <code class="inl">i64</code>, <code class="inl">u8</code>, <code class="inl">u16</code>, <code class="inl">u32</code>, <code class="inl">u64</code>, <code class="inl">f32</code>, <code class="inl">f64</code>, <code class="inl">bool</code>, <code class="inl">str</code>, <code class="inl">ptr</code>, <code class="inl">arr</code>, <code class="inl">slice</code>, <code class="inl">vec2</code>, <code class="inl">vec3</code>, <code class="inl">vec4</code>, <code class="inl">mat4</code>, <code class="inl">tensor</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 2.3 -->
+        <h3 class="sub-h">2.3. Переменные (let), вывод типов и константы (const)</h3>
+        <p class="text">
+            В F1ux все переменные по умолчанию являются <strong>изменяемыми (mutable)</strong>, если они объявлены через <code class="inl">let</code>. Обязательная инициализация при объявлении гарантирует, что в программе никогда не возникнет неинициализированных переменных с мусорными значениями из стека.
+        </p>
+        <ul class="tech-list">
+            <li>
+                <strong>ВЫВОД ТИПОВ (<code class="inl">let x = ...</code>):</strong> Если тип не указан явно, семантический анализатор выводит его из правой части выражения. Целочисленные литералы без суффикса получают тип <code class="inl">i32</code>, а числа с плавающей точкой — тип <code class="inl">f32</code> (оптимальный для GPU и SIMD-тензоров).
+            </li>
+            <li>
+                <strong>ЯВНАЯ АННОТАЦИЯ (<code class="inl">let x: T = ...</code>):</strong> Используется, когда нужно задать конкретную разрядность (например, <code class="inl">i64</code> для больших счётчиков или <code class="inl">f64</code> для высокой точности).
+            </li>
+            <li>
+                <strong>КОНСТАНТЫ (<code class="inl">const X: T = ...</code>):</strong> Неизменяемые значения, которые вычисляются на этапе компиляции и подставляются напрямую в машинный код как immediate-операнды.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>variables_and_constants.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>const WINDOW_WIDTH: i32 = 1280
+const PI: f32 = 3.14159265
+
+fn main():
+    # Автоматический вывод типов
+    let frames = 0                  # тип: i32
+    let delta_time = 0.016          # тип: f32
+    let is_running = true           # тип: bool
+    let engine_name = "F1UX CORE"   # тип: str
+
+    # Явное указание разрядности и типовые суффиксы литералов
+    let big_offset: i64 = 8589934592
+    let precise_val: f64 = 0.000000123456789
+    let byte_mask = 0xFF_u8         # суффикс _u8 задаёт тип u8
+    let flags = 0b1010_0101_u32     # двоичный литерал с разделителями _
+
+    # Изменение переменных разрешено для let
+    frames += 1
+    delta_time = 0.008
+
+    # Ошибка компиляции: попытка изменить константу
+    # WINDOW_WIDTH = 1920           # CompileError: Cannot assign to const 'WINDOW_WIDTH'</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 2.4 -->
+        <h3 class="sub-h">2.4. Все скалярные типы данных (x86-64 ABI)</h3>
+        <p class="text">
+            Ниже приведена полная таблица примитивных скалярных типов F1ux с их точным размером в байтах, выравниванием в памяти и диапазоном допустимых значений:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ТИП</th>
+                    <th>РАЗМЕР</th>
+                    <th>ВЫРАВНИВАНИЕ</th>
+                    <th>ОПИСАНИЕ И ДИАПАЗОН ЗНАЧЕНИЙ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">i8</code></td>
+                    <td>1 байт</td>
+                    <td>1 байт</td>
+                    <td>Знаковое целое 8 бит: от <code class="inl">-128</code> до <code class="inl">127</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">i16</code></td>
+                    <td>2 байта</td>
+                    <td>2 байта</td>
+                    <td>Знаковое целое 16 бит: от <code class="inl">-32 768</code> до <code class="inl">32 767</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">i32</code></td>
+                    <td>4 байта</td>
+                    <td>4 байта</td>
+                    <td><strong>Базовый целый тип.</strong> Знаковое 32 бита: от <code class="inl">-2 147 483 648</code> до <code class="inl">2 147 483 647</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">i64</code></td>
+                    <td>8 байт</td>
+                    <td>8 байт</td>
+                    <td>Знаковое целое 64 бита: от <code class="inl">-9.22 × 10¹⁸</code> до <code class="inl">9.22 × 10¹⁸</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">u8</code></td>
+                    <td>1 байт</td>
+                    <td>1 байт</td>
+                    <td>Беззнаковый байт: от <code class="inl">0</code> до <code class="inl">255</code> (используется для буферов, цветов RGBA, символов).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">u16</code></td>
+                    <td>2 байта</td>
+                    <td>2 байта</td>
+                    <td>Беззнаковое целое 16 бит: от <code class="inl">0</code> до <code class="inl">65 535</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">u32</code></td>
+                    <td>4 байта</td>
+                    <td>4 байта</td>
+                    <td>Беззнаковое целое 32 бита: от <code class="inl">0</code> до <code class="inl">4 294 967 295</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">u64</code></td>
+                    <td>8 байт</td>
+                    <td>8 байт</td>
+                    <td>Беззнаковое целое 64 бита: от <code class="inl">0</code> до <code class="inl">1.84 × 10¹⁹</code> (размеры памяти, адреса).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f32</code></td>
+                    <td>4 байта</td>
+                    <td>4 байта</td>
+                    <td><strong>Базовый вещественный тип (IEEE 754 single).</strong> Используется в 3D-графике и тензорах ИИ.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f64</code></td>
+                    <td>8 байт</td>
+                    <td>8 байт</td>
+                    <td>Вещественное двойной точности (IEEE 754 double).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">bool</code></td>
+                    <td>1 байт</td>
+                    <td>1 байт</td>
+                    <td>Логический тип: <code class="inl">true</code> (<code class="inl">1</code>) или <code class="inl">false</code> (<code class="inl">0</code>).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 2.5 -->
+        <h3 class="sub-h">2.5. Явное приведение типов (<code class="inl">as</code>)</h3>
+        <p class="text">
+            F1ux запрещает неявное сужение типов или смешивание целых чисел с числами с плавающей точкой в арифметике без явного указания программиста. Это защищает от случайной потери точности или переполнения. Для конвертации используется оператор <code class="inl">as</code>:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>type_casting.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let width: i32 = 1280
+    let height: i32 = 720
+
+    # Нельзя напрямую делить i32 на f32 — приводим явно через 'as'
+    let aspect: f32 = (width as f32) / (height as f32)
+
+    # Усечение дробной части при переводе в целое
+    let pixel_x: i32 = (aspect * 100.0) as i32      # 177
+
+    # Перевод bool в число (true -> 1, false -> 0)
+    let active = true
+    let flag: i32 = active as i32
+
+    # Конвертация адреса в беззнаковое целое и обратно
+    let raw_addr: u64 = 0x7FFF0000
+    let p = raw_addr as ptr[u8]</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 2.6 -->
+        <h3 class="sub-h">2.6. Строки (<code class="inl">str</code>)</h3>
+        <p class="text">
+            Строки в F1ux — это неизменяемые (immutable) UTF-8 срезы, представленные в памяти в виде 16-байтной структуры (<code class="inl">fat pointer</code>): указатель на байты в секции <code class="inl">.rodata</code> или в куче и 64-битная длина в байтах. В отличие от C-строк, тип <code class="inl">str</code> не полагается на нуль-терминатор <code class="inl">\0</code>, поэтому получение длины строки выполняется за константное время <code class="inl">O(1)</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>strings.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let greeting = "Привет, F1ux!"
+    let byte_len: i64 = greeting.len        # длина в байтах (O(1))
+    let raw_bytes: ptr[u8] = greeting.ptr   # прямой указатель на UTF-8 буфер
+
+    # Многострочные строковые литералы (тройные кавычки)
+    let shader_info = """
+        // Встроенный блок текста без экранирования переносов
+        VERSION: 1.0
+        TARGET: X86-64
+    """
+
+    # Для передачи в внешние C-функции (const char*) используется метод .cstr()
+    # c_puts(greeting.cstr())</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 2.7 -->
+        <h3 class="sub-h">2.7. Встроенный вывод (<code class="inl">print</code>, <code class="inl">print_raw</code>) и конвертация <code class="inl">str()</code></h3>
+        <p class="text">
+            Несмотря на то что в F1ux нет динамической типизации и шаблонов C++, в ядро компилятора встроены полиморфные intrinsics для вывода в стандартный поток (<code class="inl">stdout</code>) и форматирования строк. Они не требуют импорта модулей и работают с нулевыми накладными расходами.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ВСТРОЕННАЯ ФУНКЦИЯ</th>
+                    <th>ДОПУСТИМЫЕ АРГУМЕНТЫ</th>
+                    <th>ПОВЕДЕНИЕ И ТРАНСЛЯЦИЯ В RUNTIME (<code class="inl">rt_io</code>)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">print(a, b, ...)</code></td>
+                    <td>Любое число аргументов типов <code class="inl">str</code>, <code class="inl">i8..u64</code>, <code class="inl">f32/f64</code>, <code class="inl">bool</code>, <code class="inl">ptr[T]</code></td>
+                    <td>Выводит значения в <code class="inl">stdout</code>, разделяя их одиночным пробелом, и автоматически добавляет перевод строки (<code class="inl">\n</code>) в конце. Пустой вызов <code class="inl">print()</code> выводит пустую строку.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">print_raw(a, b, ...)</code></td>
+                    <td>Те же типы, что и для <code class="inl">print</code></td>
+                    <td>Выводит значения подряд <strong>без разделительных пробелов и без перевода строки</strong> в конце. Используется для прогресс-баров в консоли и потокового вывода.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">str(val) -&gt; str</code></td>
+                    <td>Скаляры (<code class="inl">i32</code>, <code class="inl">i64</code>, <code class="inl">f32</code>, <code class="inl">f64</code>, <code class="inl">bool</code>) и векторы (<code class="inl">vec2..vec4</code>)</td>
+                    <td>Конвертирует число или вектор в строковое представление <code class="inl">str</code>. Для <code class="inl">f32</code>/<code class="inl">f64</code> поддерживается необязательный параметр точности <code class="inl">str(val, precision = 4)</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ul class="tech-list">
+            <li>
+                <strong>КАК РАБОТАЕТ <code class="inl">print</code> ПОД КАПОТОМ:</strong> Компилятор не передаёт в рантайм массивы вариантов (variant/any). На этапе семантического анализа вызов <code class="inl">print("FPS:", fps)</code> разворачивается в последовательность прямых C-вызовов: <code class="inl">f1ux_print_str("FPS:", 4)</code> → <code class="inl">f1ux_print_space()</code> → <code class="inl">f1ux_print_i64(fps)</code> → <code class="inl">f1ux_print_newline()</code>.
+            </li>
+            <li>
+                <strong>КОНКАТЕНАЦИЯ И ФОРМАТИРОВАНИЕ UI:</strong> Оператор <code class="inl">+</code> для строк в сочетании с <code class="inl">str()</code> используется для формирования текстовых меток в графическом интерфейсе (<code class="inl">win.text(...)</code>) и заголовках окон.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>print_and_str.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let epoch = 12
+    let loss: f32 = 0.0042819
+    let converged = false
+
+    # 1. Вывод нескольких аргументов разных типов через пробел с '\n' в конце
+    print("Epoch:", epoch, "| Loss:", loss, "| Done:", converged)
+    # Вывод: Epoch: 12 | Loss: 0.004282 | Done: false
+
+    # 2. Потоковый вывод в одну строку без автоматического переноса (print_raw)
+    print_raw("[STATUS] Loading weights")
+    for i in 0..3:
+        print_raw(".")
+    print(" OK")
+    # Вывод: [STATUS] Loading weights... OK
+
+    # 3. Конвертация чисел в строку str() с заданием точности для float
+    let hud_label = "LOSS: " + str(loss, precision = 4) + " (EP " + str(epoch) + ")"
+    print(hud_label)
+    # Вывод: LOSS: 0.0043 (EP 12)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 2.8 -->
+        <h3 class="sub-h">2.8. Типизированные указатели (<code class="inl">ptr[T]</code>) и адресная арифметика</h3>
+        <p class="text">
+            Поскольку F1ux работает без сборщика мусора и напрямую взаимодействует с C/C++ библиотеками, в язык встроен безопасный и понятный синтаксис указателей <code class="inl">ptr[T]</code> (аналог <code class="inl">T*</code> в C++). На 64-битной архитектуре любой указатель занимает ровно <strong>8 байт</strong>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ВЗЯТИЕ АДРЕСА (<code class="inl">&amp;x</code>):</strong> Оператор <code class="inl">&amp;</code> возвращает указатель типа <code class="inl">ptr[T]</code> на существующую переменную в стеке, структуре или арене.
+            </li>
+            <li>
+                <strong>РАЗЫМЕНОВАНИЕ (<code class="inl">*p</code> или <code class="inl">p[i]</code>):</strong> Для чтения или записи значения по указателю используется префикс <code class="inl">*p</code>. Если указатель ссылается на непрерывный буфер элементов, разрешена индексация <code class="inl">p[i]</code> (эквивалент <code class="inl">*(p + i)</code>).
+            </li>
+            <li>
+                <strong>ДОСТУП К ПОЛЯМ СТРУКТУРЫ (<code class="inl">p.field</code>):</strong> В F1ux нет оператора <code class="inl">-&gt;</code>. Компилятор автоматически разыменовывает указатель на структуру при обращении к её полям через точку <code class="inl">.</code>.
+            </li>
+            <li>
+                <strong>НУЛЕВОЙ УКАЗАТЕЛЬ (<code class="inl">null</code>):</strong> Специальный литерал <code class="inl">null</code> приводится к любому типу <code class="inl">ptr[T]</code> и соответствует машинному адресу <code class="inl">0x0</code>.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>pointers.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+fn swap_f32(a: ptr[f32], b: ptr[f32]):
+    let tmp = *a
+    *a = *b
+    *b = tmp
+
+fn fill_buffer(buf: ptr[f32], count: i32, value: f32):
+    if buf == null:
+        return
+    for i in 0..count:
+        buf[i] = value      # прямая индексация по указателю без накладных расходов
+
+fn main():
+    let x: f32 = 10.0
+    let y: f32 = 99.5
+
+    # Передаём указатели на локальные переменные
+    swap_f32(&x, &y)
+    print("x =", x, "y =", y)      # x = 99.5 y = 10.0
+
+    # Работа с нетипизированным указателем (аналог void* в C)
+    let arena = mem.Arena(1024 * 64)
+    let raw_ptr: ptr[u8] = arena.alloc[u8](256)
+    let float_view = raw_ptr as ptr[f32]
+
+    fill_buffer(float_view, 64, 1.5)
+    print("First float:", float_view[0])
+
+    arena.destroy()</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

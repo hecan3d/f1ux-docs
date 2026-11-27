@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [03] // Арифметика, логика и побитовые операции</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [03] АРИФМЕТИКА, ЛОГИКА И ПОБИТОВЫЕ ОПЕРАЦИИ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [03] // EXPRESSIONS, OPERATORS &amp; PRECEDENCE</div>
+            <h2>Арифметические, логические и побитовые операции</h2>
+        </div>
+
+        <p class="text">
+            Операторы в <strong>F1ux</strong> спроектированы так, чтобы быть визуально привычными разработчикам на Python, но транслироваться в предсказуемые машинные инструкции процессора <code class="inl">x86-64</code> без скрытых проверок и динамической диспетчеризации.
+        </p>
+        <p class="text">
+            <strong>Главное правило типов в выражениях:</strong> оба операнда бинарной операции должны иметь <strong>одинаковый базовый тип</strong> (кроме умножения/деления векторов и тензоров на скаляр <code class="inl">f32</code>). Компилятор не выполняет неявного расширения <code class="inl">i32</code> в <code class="inl">f32</code> — используйте явное приведение <code class="inl">as</code>.
+        </p>
+
+        <!-- РАЗДЕЛ 3.1 -->
+        <h3 class="sub-h">3.1. Арифметические операторы</h3>
+        <p class="text">
+            Арифметические операторы работают со всеми знаковыми и беззнаковыми целыми типами (<code class="inl">i8..i64</code>, <code class="inl">u8..u64</code>), числами с плавающей точкой (<code class="inl">f32</code>, <code class="inl">f64</code>), а также перегружены для векторов (<code class="inl">vec2..vec4</code>) и тензоров (<code class="inl">tensor</code>).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАТОР</th>
+                    <th>НАЗВАНИЕ</th>
+                    <th>ДОПУСТИМЫЕ ТИПЫ</th>
+                    <th>ОСОБЕННОСТИ ПОВЕДЕНИЯ (X86-64)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">+</code></td>
+                    <td>Сложение</td>
+                    <td>Числа, векторы, тензоры, <code class="inl">str</code></td>
+                    <td>Для <code class="inl">str</code> выполняет конкатенацию. Для <code class="inl">vec</code> и <code class="inl">tensor</code> — поэлементное сложение (SIMD).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">-</code></td>
+                    <td>Вычитание / Унарный минус</td>
+                    <td>Числа, векторы, тензоры</td>
+                    <td>Унарный <code class="inl">-x</code> инвертирует знак (неприменим к беззнаковым <code class="inl">u8..u64</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">*</code></td>
+                    <td>Умножение</td>
+                    <td>Числа, векторы, тензоры</td>
+                    <td>Для тензоров выполняет <strong>поэлементное</strong> произведение (Адамара), а не матричное.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">/</code></td>
+                    <td>Деление</td>
+                    <td>Числа, векторы, тензоры</td>
+                    <td>Для целых типов (<code class="inl">i32</code>, <code class="inl">i64</code>) отбрасывает дробную часть (инструкция <code class="inl">IDIV</code>/<code class="inl">DIV</code>). Для <code class="inl">f32</code>/<code class="inl">f64</code> — вещественное деление (<code class="inl">DIVSS</code>/<code class="inl">DIVSD</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">%</code></td>
+                    <td>Остаток от деления</td>
+                    <td>Только целые (<code class="inl">i8..u64</code>)</td>
+                    <td>Знак остатка совпадает со знаком делимого (по стандарту C99/x86).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">**</code></td>
+                    <td>Возведение в степень</td>
+                    <td><code class="inl">f32</code>, <code class="inl">f64</code>, <code class="inl">i32</code>, <code class="inl">i64</code></td>
+                    <td>Правоассоциативный оператор (<code class="inl">2 ** 3 ** 2 == 512</code>). Константные степени <code class="inl">x ** 2</code> и <code class="inl">x ** 3</code> разворачиваются в прямое умножение <code class="inl">x * x</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>arithmetic_ops.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    # Целочисленная арифметика (i32)
+    let a = 17
+    let b = 5
+    let q = a / b           # 3 (целочисленное деление)
+    let r = a % b           # 2 (остаток)
+
+    # Вещественная арифметика (f32)
+    let x: f32 = 17.0
+    let y: f32 = 5.0
+    let exact = x / y       # 3.4
+    let sq = x ** 2.0       # 289.0 (оптимизируется компилятором в x * x)
+
+    # Векторная арифметика (SSE / AVX)
+    let p1 = vec3(1.0, 2.0, 3.0)
+    let p2 = vec3(4.0, 5.0, 6.0)
+    let sum_v = p1 + p2             # vec3(5.0, 7.0, 9.0)
+    let scaled = p1 * 2.5           # vec3(2.5, 5.0, 7.5)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 3.2 -->
+        <h3 class="sub-h">3.2. Оператор матричного умножения (<code class="inl">@</code>)</h3>
+        <p class="text">
+            Как и в Python (PEP 465), в F1ux выделен отдельный инфиксный оператор <code class="inl">@</code> для линейной алгебры. Это позволяет визуально отделять поэлементное умножение тензоров (<code class="inl">A * B</code>) от матричного произведения (<code class="inl">A @ B</code>).
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ПРОВЕРКА РАЗМЕРНОСТЕЙ В COMPILE-TIME:</strong> Для двумерных тензоров <code class="inl">tensor[f32, M, K] @ tensor[f32, K, N]</code> компилятор проверяет совпадение внутренних размерностей <code class="inl">K</code> на этапе семантического анализа и выводит результирующий тип <code class="inl">tensor[f32, M, N]</code>. При несовпадении размеров сборка прерывается с ошибкой <code class="inl">ShapeMismatchError</code>.
+            </li>
+            <li>
+                <strong>АППАРАТНАЯ ВЕКТОРИЗАЦИЯ:</strong> Операция <code class="inl">@</code> транслируется в вызов ядра <code class="inl">f1ux_matmul</code>, использующего блочное кэширование (L1/L2 cache blocking) и 256-битные инструкции <strong>AVX2 + FMA</strong> (<code class="inl">vfmadd231ps</code>), обрабатывающие 8 чисел <code class="inl">f32</code> за один такт.
+            </li>
+            <li>
+                <strong>ТРАНСФОРМАЦИЯ ВЕКТОРОВ:</strong> Оператор <code class="inl">@</code> также применяется для умножения матрицы трансформации <code class="inl">mat4</code> на вектор <code class="inl">vec4</code> в 3D-графике.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>matmul_operator.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    let batch = ml.randn([32, 128])       # M = 32, K = 128
+    let weights = ml.randn([128, 64])     # K = 128, N = 64
+    let mask = ml.ones([32, 64])
+
+    # Сначала выполняется матричное умножение '@', затем поэлементное '*'
+    # Результирующий тип автоматически выводится как tensor[f32, 32, 64]
+    let out = (batch @ weights) * mask
+
+    # Ошибка этапа компиляции:
+    # let bad = weights @ batch           # CompileError: Cannot matmul [128, 64] with [32, 128]</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 3.3 -->
+        <h3 class="sub-h">3.3. Операторы сравнения и логические операции</h3>
+        <p class="text">
+            Операторы сравнения всегда возвращают значение типа <code class="inl">bool</code> (<code class="inl">true</code> или <code class="inl">false</code>). В отличие от C++, в F1ux запрещено использовать числа напрямую в качестве условий (например, <code class="inl">if count:</code> вызовет ошибку компиляции — требуется явное сравнение <code class="inl">if count != 0:</code>).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАТОР</th>
+                    <th>ЗНАЧЕНИЕ</th>
+                    <th>ПРИМЕЧАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">==</code>, <code class="inl">!=</code></td>
+                    <td>Равно / Не равно</td>
+                    <td>Работает для скаляров, <code class="inl">bool</code>, указателей <code class="inl">ptr[T]</code>, векторов и строк <code class="inl">str</code> (побайтовое сравнение).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">&lt;</code>, <code class="inl">&gt;</code>, <code class="inl">&lt;=</code>, <code class="inl">&gt;=</code></td>
+                    <td>Меньше / Больше / Не строго</td>
+                    <td>Применимо ко всем числовым типам (<code class="inl">i8..f64</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">and</code></td>
+                    <td>Логическое И</td>
+                    <td><strong>Short-circuit (ленивое вычисление):</strong> если левый операнд <code class="inl">false</code>, правый не вычисляется.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">or</code></td>
+                    <td>Логическое ИЛИ</td>
+                    <td><strong>Short-circuit (ленивое вычисление):</strong> если левый операнд <code class="inl">true</code>, правый не вычисляется.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">not</code></td>
+                    <td>Логическое НЕ</td>
+                    <td>Унарная инверсия <code class="inl">bool</code> (<code class="inl">not true == false</code>).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>logic_short_circuit.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn is_valid_element(data: ptr[f32], index: i32, len: i32) -> bool:
+    # Безопасная проверка благодаря ленивому 'and':
+    # если data == null или index вышел за границы, разыменование data[index] не выполнится
+    if data != null and index >= 0 and index < len:
+        return data[index] > 0.0
+    return false</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 3.4 -->
+        <h3 class="sub-h">3.4. Побитовые операции</h3>
+        <p class="text">
+            Побитовые операторы применимы <strong>только к целочисленным типам</strong> (<code class="inl">i8..i64</code>, <code class="inl">u8..u64</code>) и транслируются в одиночные инструкции АЛУ процессора (<code class="inl">AND</code>, <code class="inl">OR</code>, <code class="inl">XOR</code>, <code class="inl">NOT</code>, <code class="inl">SHL</code>, <code class="inl">SHR</code>, <code class="inl">SAR</code>). Незаменимы при упаковке цветов RGBA, работе с битовыми масками состояний в играх, хэшировании и общении с железом через C FFI.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАТОР</th>
+                    <th>ОПЕРАЦИЯ</th>
+                    <th>ОПИСАНИЕ И ПОВЕДЕНИЕ ПРИ СДВИГЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">&amp;</code></td>
+                    <td>Побитовое И (AND)</td>
+                    <td>Устанавливает бит в <code class="inl">1</code>, если оба соответствующих бита равны <code class="inl">1</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">|</code></td>
+                    <td>Побитовое ИЛИ (OR)</td>
+                    <td>Устанавливает бит в <code class="inl">1</code>, если хотя бы один из битов равен <code class="inl">1</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">^</code></td>
+                    <td>Исключающее ИЛИ (XOR)</td>
+                    <td>Устанавливает бит в <code class="inl">1</code>, если биты различаются.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">~</code></td>
+                    <td>Побитовая инверсия (NOT)</td>
+                    <td>Унарный оператор, инвертирующий каждый бит числа.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">&lt;&lt;</code></td>
+                    <td>Сдвиг влево (SHL)</td>
+                    <td>Сдвигает биты влево, заполняя младшие разряды нулями.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">&gt;&gt;</code></td>
+                    <td>Сдвиг вправо (SHR / SAR)</td>
+                    <td>Для беззнаковых (<code class="inl">u32</code>, <code class="inl">u64</code>) — логический сдвиг (заполнение нулями); для знаковых (<code class="inl">i32</code>, <code class="inl">i64</code>) — арифметический сдвиг с сохранением знакового бита.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>bitwise_rgba.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre># Упаковка 4 каналов цвета (u8) в одно 32-битное число u32 (0xRRGGBBAA)
+fn pack_rgba(r: u8, g: u8, b: u8, a: u8) -> u32:
+    let ur = (r as u32) << 24
+    let ug = (g as u32) << 16
+    let ub = (b as u32) << 8
+    let ua = a as u32
+    return ur | ug | ub | ua
+
+# Извлечение зеленого канала (G) из упакованного цвета
+fn unpack_green(color: u32) -> u8:
+    return ((color >> 16) & 0xFF_u32) as u8
+
+fn main():
+    let orange = pack_rgba(255, 85, 0, 255)     # 0xFF5500FF
+    let g_val = unpack_green(orange)            # 85
+    print("Green channel:", g_val)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 3.5 -->
+        <h3 class="sub-h">3.5. Составное присваивание</h3>
+        <p class="text">
+            F1ux поддерживает все стандартные операторы составного присваивания. В отличие от C++, присваивание в F1ux является <strong>инструкцией (statement), а не выражением</strong> — это исключает случайные ошибки вида <code class="inl">if x = 5:</code> вместо <code class="inl">if x == 5:</code>. Инкремент <code class="inl">++</code> и декремент <code class="inl">--</code> отсутствуют — используйте <code class="inl">+= 1</code> и <code class="inl">-= 1</code>.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАТОР</th>
+                    <th>ЭКВИВАЛЕНТ</th>
+                    <th>ПРИМЕЧАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">+=</code>, <code class="inl">-=</code>, <code class="inl">*=</code>, <code class="inl">/=</code>, <code class="inl">%=</code>, <code class="inl">**=</code></td>
+                    <td><code class="inl">a = a op b</code></td>
+                    <td>Для <code class="inl">vec3</code> и <code class="inl">tensor</code> выполняется обновление на месте (in-place) без лишних аллокаций.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">&amp;=</code>, <code class="inl">|=</code>, <code class="inl">^=</code>, <code class="inl">&lt;&lt;=</code>, <code class="inl">&gt;&gt;=</code></td>
+                    <td><code class="inl">a = a op b</code></td>
+                    <td>Побитовое обновление целочисленных флагов и масок.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 3.6 -->
+        <h3 class="sub-h">3.6. Полная таблица приоритетов операторов</h3>
+        <p class="text">
+            Операторы перечислены в порядке убывания приоритета (уровень <code class="inl">01</code> выполняется первым, уровень <code class="inl">11</code> — последним):
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>УРОВЕНЬ</th>
+                    <th>ОПЕРАТОРЫ</th>
+                    <th>ОПИСАНИЕ</th>
+                    <th>АССОЦИАТИВНОСТЬ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">01</code></td>
+                    <td><code class="inl">()</code>, <code class="inl">[]</code>, <code class="inl">.</code></td>
+                    <td>Вызов функции, индексация массива/тензора, доступ к полю структуры</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">02</code></td>
+                    <td><code class="inl">**</code></td>
+                    <td>Возведение в степень</td>
+                    <td>Справа налево</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">03</code></td>
+                    <td><code class="inl">+x</code>, <code class="inl">-x</code>, <code class="inl">~x</code>, <code class="inl">*p</code>, <code class="inl">&amp;x</code></td>
+                    <td>Унарные плюс/минус, побитовое НЕ, разыменование и взятие адреса</td>
+                    <td>Справа налево</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">04</code></td>
+                    <td><code class="inl">as</code></td>
+                    <td>Явное приведение типа</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">05</code></td>
+                    <td><code class="inl">*</code>, <code class="inl">@</code>, <code class="inl">/</code>, <code class="inl">%</code></td>
+                    <td>Умножение, матричное произведение, деление, остаток</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">06</code></td>
+                    <td><code class="inl">+</code>, <code class="inl">-</code></td>
+                    <td>Сложение и вычитание</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">07</code></td>
+                    <td><code class="inl">&lt;&lt;</code>, <code class="inl">&gt;&gt;</code></td>
+                    <td>Побитовые сдвиги влево и вправо</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">08</code></td>
+                    <td><code class="inl">&amp;</code>, <code class="inl">^</code>, <code class="inl">|</code></td>
+                    <td>Побитовые И, исключающее ИЛИ, ИЛИ</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">09</code></td>
+                    <td><code class="inl">==</code>, <code class="inl">!=</code>, <code class="inl">&lt;</code>, <code class="inl">&gt;</code>, <code class="inl">&lt;=</code>, <code class="inl">&gt;=</code></td>
+                    <td>Операторы сравнения</td>
+                    <td>Слева направо</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">10</code></td>
+                    <td><code class="inl">not</code></td>
+                    <td>Логическое отрицание</td>
+                    <td>Справа налево</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">11</code></td>
+                    <td><code class="inl">and</code>, <code class="inl">or</code></td>
+                    <td>Логическое И (выше), логическое ИЛИ (ниже)</td>
+                    <td>Слева направо</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

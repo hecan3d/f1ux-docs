@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [08] // Тензоры и вычисления ИИ (ml)</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [08] ТЕНЗОРЫ И ВЫЧИСЛЕНИЯ ИИ (ML)</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [08] // TENSORS, AVX2 SIMD &amp; NEURAL NETWORKS</div>
+            <h2>Тензоры и вычисления ИИ (<code class="inl">ml</code>)</h2>
+        </div>
+
+        <p class="text">
+            В <strong>F1ux</strong> многомерные тензоры (<code class="inl">tensor</code>) являются встроенным типом первого класса, а не надстройкой поверх медленных динамических списков. Это даёт две ключевые гарантии: <strong>математическую безопасность на этапе компиляции</strong> (несовпадение размерностей матриц ловится до запуска программы) и <strong>машинную скорость уровня C++</strong> за счёт аппаратной векторизации <code class="inl">AVX2 / FMA</code>.
+        </p>
+
+        <!-- РАЗДЕЛ 8.1 -->
+        <h3 class="sub-h">8.1. Устройство тензора в памяти и SIMD AVX2/FMA</h3>
+        <p class="text">
+            Тип записывается как <code class="inl">tensor[T, D1, D2, ..., Dn]</code> (поддерживается до 4 измерений: 1D-векторы, 2D-матрицы, 3D-батч-последовательности и 4D-свёрточные карты признаков).
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ДЕСКРИПТОР ТЕНЗОРА (32 БАЙТА):</strong> Сам объект <code class="inl">tensor</code> представляет собой компактную структуру: указатель <code class="inl">data: ptr[T]</code>, массив размерностей <code class="inl">shape[4]</code> и массив шагов в памяти <code class="inl">strides[4]</code> (раскладка Row-Major, совместимая с NumPy и PyTorch).
+            </li>
+            <li>
+                <strong>ВЫРАВНИВАНИЕ ПОД YMM-РЕГИСТРЫ (32 БАЙТА):</strong> Буфер данных <code class="inl">data</code> всегда выделяется на границе 32 байта. Благодаря этому инструкция <code class="inl">VMOVAPS</code> загружает сразу <strong>8 чисел <code class="inl">f32</code></strong> в 256-битный регистр <code class="inl">YMM</code> за один такт, а инструкция <code class="inl">VFMADD231PS</code> выполняет умножение со сложением (<code class="inl">a * b + c</code>) одновременно для 8 элементов.
+            </li>
+            <li>
+                <strong>ПРОВЕРКА РАЗМЕРНОСТЕЙ В COMPILE-TIME:</strong> Размерности <code class="inl">D1, D2</code> являются частью типа. Если попытаться сложить <code class="inl">tensor[f32, 32, 64]</code> с <code class="inl">tensor[f32, 32, 128]</code> или перемножить несовместимые матрицы, компилятор остановит сборку с точной диагностикой.
+            </li>
+        </ul>
+
+        <!-- РАЗДЕЛ 8.2 -->
+        <h3 class="sub-h">8.2. Создание, инициализация и индексация тензоров</h3>
+        <p class="text">
+            Модуль <code class="inl">ml</code> предоставляет полный набор фабричных функций для инициализации весов нейросетей и входных буферов. По умолчанию все генераторы создают тензоры базового типа <code class="inl">f32</code>.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ</th>
+                    <th>ВОЗВРАЩАЕМЫЙ ТИП</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">ml.zeros([D1, D2])</code></td>
+                    <td><code class="inl">tensor[f32, D1, D2]</code></td>
+                    <td>Создаёт тензор, заполненный нулями (<code class="inl">0.0</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ml.ones([D1, D2])</code></td>
+                    <td><code class="inl">tensor[f32, D1, D2]</code></td>
+                    <td>Создаёт тензор, заполненный единицами (<code class="inl">1.0</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ml.full([D1, D2], val)</code></td>
+                    <td><code class="inl">tensor[f32, D1, D2]</code></td>
+                    <td>Заполняет тензор заданным константным значением <code class="inl">val: f32</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ml.randn([D1, D2], std = 0.05)</code></td>
+                    <td><code class="inl">tensor[f32, D1, D2]</code></td>
+                    <td>Нормальное распределение Гаусса с нулевым средним и стандартным отклонением <code class="inl">std</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ml.xavier([In, Out])</code></td>
+                    <td><code class="inl">tensor[f32, In, Out]</code></td>
+                    <td>Инициализация Ксавье/Глорота для полносвязных слоёв (<code class="inl">std = sqrt(2 / (In + Out))</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ml.from_slice(s, [D1, D2])</code></td>
+                    <td><code class="inl">tensor[f32, D1, D2]</code></td>
+                    <td>Создаёт тензор с копированием данных из одномерного среза <code class="inl">slice[f32]</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>tensor_basics.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    # Инициализация матрицы весов 4x3 по методу Xavier и смещений нулями
+    let w = ml.xavier([4, 3])
+    let b = ml.zeros([1, 3])
+
+    # Прямое чтение и запись элементов по многомерному индексу
+    w[0, 2] = 0.45
+    let first_weight: f32 = w[0, 2]
+
+    # Получение метаданных тензора
+    let total_elems: i64 = w.numel()      # 12
+    let raw_data: ptr[f32] = w.data       # указатель на выровненный 32B буфер (для C FFI)
+
+    print("Weight[0, 2]:", first_weight, "Total elements:", total_elems)
+
+    # Освобождение памяти тензора (или используйте Arena для автоматического сброса)
+    w.free()
+    b.free()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 8.3 -->
+        <h3 class="sub-h">8.3. Арифметика, Broadcasting и транспонирование</h3>
+        <p class="text">
+            Тензоры поддерживают все базовые арифметические операторы (<code class="inl">+</code>, <code class="inl">-</code>, <code class="inl">*</code>, <code class="inl">/</code>), матричное умножение <code class="inl">@</code> и автоматическое расширение размерностей (<strong>Broadcasting</strong>) при сложении матрицы <code class="inl">[Batch, Features]</code> с вектором смещения <code class="inl">[1, Features]</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>tensor_algebra.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    let x = ml.randn([16, 64])          # Батч из 16 примеров по 64 признака
+    let w = ml.xavier([64, 32])         # Веса слоя
+    let bias = ml.zeros([1, 32])        # Смещение (broadcasting по оси 0 на все 16 строк)
+
+    # Линейный слой: [16, 64] @ [64, 32] + [1, 32] -> [16, 32]
+    let linear_out = (x @ w) + bias
+
+    # Транспонирование матрицы (возвращает новый тензор [32, 64])
+    let w_t = ml.transpose(w)
+
+    # Поэлементное масштабирование и редукции
+    let scaled = linear_out * 0.5
+    let total_sum: f32 = ml.sum(scaled)
+    let avg_val: f32 = ml.mean(scaled)
+    let max_val: f32 = ml.max(scaled)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 8.4 -->
+        <h3 class="sub-h">8.4. Функции активации и функции потерь</h3>
+        <p class="text">
+            Все нелинейности и лосс-функции реализованы в <code class="inl">libruntime</code> с использованием векторизованных полиномиальных аппроксимаций экспоненты и гиперболического тангенса на <code class="inl">AVX2</code>:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>КАТЕГОРИЯ</th>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ФОРМУЛА / НАЗНАЧЕНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.relu(x)</code></td>
+                    <td><code class="inl">max(0.0, x)</code> — одна инструкция <code class="inl">VMAXPS</code>.</td>
+                </tr>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.leaky_relu(x, alpha = 0.01)</code></td>
+                    <td><code class="inl">x if x &gt; 0 else alpha * x</code>.</td>
+                </tr>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.sigmoid(x)</code></td>
+                    <td><code class="inl">1.0 / (1.0 + exp(-x))</code> — выход в диапазоне <code class="inl">(0, 1)</code>.</td>
+                </tr>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.tanh(x)</code></td>
+                    <td>Гиперболический тангенс — выход в диапазоне <code class="inl">(-1, 1)</code>.</td>
+                </tr>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.gelu(x)</code></td>
+                    <td>Gaussian Error Linear Unit (стандарт для современных трансформеров).</td>
+                </tr>
+                <tr>
+                    <td>Активации</td>
+                    <td><code class="inl">ml.softmax(x, axis = 1)</code></td>
+                    <td>Численно устойчивый Softmax (с вычитанием <code class="inl">max</code>) для классификации.</td>
+                </tr>
+                <tr>
+                    <td>Функции потерь</td>
+                    <td><code class="inl">ml.mse_loss(pred, target) -&gt; f32</code></td>
+                    <td>Среднеквадратичная ошибка: <code class="inl">mean((pred - target) ** 2)</code>.</td>
+                </tr>
+                <tr>
+                    <td>Функции потерь</td>
+                    <td><code class="inl">ml.cross_entropy(logits, target) -&gt; f32</code></td>
+                    <td>Кросс-энтропия для задач многоклассовой классификации.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 8.5 -->
+        <h3 class="sub-h">8.5. Градиенты и оптимизация весов (<code class="inl">backward</code> / <code class="inl">Adam</code>)</h3>
+        <p class="text">
+            В F1ux нет тяжелого динамического графа вычислений, пожирающего гигабайты памяти в фоне. Вместо этого вы можете либо считать аналитические градиенты в явном виде на матрицах (максимальная скорость и полный контроль над памятью), либо использовать встроенные примитивы обратного распространения (<code class="inl">ml.relu_grad</code>, <code class="inl">ml.sigmoid_grad</code>) и оптимизаторы <code class="inl">ml.SGD</code> / <code class="inl">ml.Adam</code>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>IN-PLACE ОБНОВЛЕНИЕ (<code class="inl">ml.sgd_step</code> / <code class="inl">ml.adam_step</code>):</strong> Оптимизаторы обновляют буфер весов напрямую по указателю <code class="inl">&amp;weights</code> за один проход по кэшу процессора без создания копий тензоров.
+            </li>
+            <li>
+                <strong>ПРОИЗВОДНЫЕ АКТИВАЦИЙ:</strong> Функции <code class="inl">ml.relu_backward(grad_out, z)</code> и <code class="inl">ml.sigmoid_backward(grad_out, out)</code> вычисляют локальный градиент за один проход SIMD.
+            </li>
+        </ul>
+
+        <!-- РАЗДЕЛ 8.6 -->
+        <h3 class="sub-h">8.6. Сохранение и загрузка весов (<code class="inl">ml.save</code> / <code class="inl">ml.load</code>)</h3>
+        <p class="text">
+            Для сохранения обученных моделей на диск и их быстрой загрузки в играх или продакшн-утилитах используется компактный бинарный формат <strong>F1TENSOR</strong> (16-байтный заголовок с магическим числом <code class="inl">0x4631544E</code>, рангом и размерностями + сырой дамп выровненных байтов <code class="inl">f32</code>). Загрузка с диска выполняется через <code class="inl">memcpy</code> без парсинга текста.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>weights_serialization.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    let w1 = ml.xavier([128, 64])
+    
+    # Сохранение одного тензора в бинарный файл
+    let ok: bool = ml.save("assets/layer1.bin", w1)
+    if not ok:
+        print("Failed to save weights!")
+
+    # Загрузка с проверкой размерностей [128, 64] при чтении файла
+    let loaded_w1 = ml.load[f32, 128, 64]("assets/layer1.bin")
+    print("Loaded tensor [0, 0]:", loaded_w1[0, 0])</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 8.7 -->
+        <h3 class="sub-h">8.7. Полный пример: обучение нейросети (MLP) на задаче XOR</h3>
+        <p class="text">
+            Ниже приведён полный рабочий код двухслойной нейронной сети (архитектура <code class="inl">2 → 8 → 1</code>), которая обучается логической функции <strong>XOR</strong> за 2000 эпох с помощью прямого и обратного прохода (Backpropagation) на тензорах F1ux:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>xor_mlp_training.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    # 1. Обучающая выборка XOR: 4 примера по 2 входа
+    let x = ml.zeros([4, 2])
+    x[0, 0] = 0.0; x[0, 1] = 0.0
+    x[1, 0] = 0.0; x[1, 1] = 1.0
+    x[2, 0] = 1.0; x[2, 1] = 0.0
+    x[3, 0] = 1.0; x[3, 1] = 1.0
+
+    # Целевые ответы [4, 1]
+    let y_true = ml.zeros([4, 1])
+    y_true[0, 0] = 0.0
+    y_true[1, 0] = 1.0
+    y_true[2, 0] = 1.0
+    y_true[3, 0] = 0.0
+
+    # 2. Инициализация весов двухслойного перцептрона (2 -> 8 -> 1)
+    let w1 = ml.randn([2, 8], std = 0.5)
+    let b1 = ml.zeros([1, 8])
+    let w2 = ml.randn([8, 1], std = 0.5)
+    let b2 = ml.zeros([1, 1])
+
+    let lr: f32 = 0.5
+
+    # 3. Цикл обучения (Forward + Backward + SGD)
+    for epoch in 0..2000:
+        # --- Прямой проход (Forward Pass) ---
+        let z1 = (x @ w1) + b1
+        let a1 = ml.sigmoid(z1)
+        let z2 = (a1 @ w2) + b2
+        let y_pred = ml.sigmoid(z2)
+
+        # Вычисляем ошибку каждые 400 эпох
+        if epoch % 400 == 0:
+            let loss = ml.mse_loss(y_pred, y_true)
+            print("Epoch:", epoch, "| MSE Loss:", loss)
+
+        # --- Обратный проход (Backward Pass) ---
+        # Градиент выходного слоя: dL/dz2 = (y_pred - y_true) * sigmoid'(y_pred)
+        let diff = y_pred - y_true
+        let dz2 = ml.sigmoid_backward(diff, y_pred)
+
+        let dw2 = ml.transpose(a1) @ dz2
+        let db2 = ml.sum_axis(dz2, axis = 0)
+
+        # Пробрасываем градиент на скрытый слой
+        let da1 = dz2 @ ml.transpose(w2)
+        let dz1 = ml.sigmoid_backward(da1, a1)
+
+        let dw1 = ml.transpose(x) @ dz1
+        let db1 = ml.sum_axis(dz1, axis = 0)
+
+        # --- Обновление весов (Gradient Descent) ---
+        ml.sgd_step(&w1, dw1, lr)
+        ml.sgd_step(&b1, db1, lr)
+        ml.sgd_step(&w2, dw2, lr)
+        ml.sgd_step(&b2, db2, lr)
+
+    # 4. Проверка предсказаний после обучения и сохранение весов
+    let final_out = ml.sigmoid((ml.sigmoid((x @ w1) + b1) @ w2) + b2)
+    for i in 0..4:
+        print("Input:", x[i, 0], x[i, 1], "-> Pred:", final_out[i, 0])
+
+    ml.save("xor_w1.bin", w1)
+    ml.save("xor_w2.bin", w2)</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [05] // Функции и модульность</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [05] ФУНКЦИИ И МОДУЛЬНОСТЬ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [05] // PROCEDURES, CALLING CONVENTIONS &amp; MODULES</div>
+            <h2>Функции и модульность</h2>
+        </div>
+
+        <p class="text">
+            Функции в <strong>F1ux</strong> являются базовой единицей организации исполняемого кода. Компилятор транслирует каждую функцию в нативный машинный код <code class="inl">x86-64</code> с прямой передачей аргументов через регистры процессора (<code class="inl">RDI/RSI</code> или <code class="inl">RCX/RDX</code> для целых чисел и <code class="inl">XMM0–XMM7</code> для чисел с плавающей точкой и векторов).
+        </p>
+
+        <!-- РАЗДЕЛ 5.1 -->
+        <h3 class="sub-h">5.1. Объявление функций (<code class="inl">fn</code>) и сигнатуры</h3>
+        <p class="text">
+            Любая функция объявляется с помощью ключевого слова <code class="inl">fn</code>. В отличие от локальных переменных, параметры функции и тип её возвращаемого значения <strong>всегда указываются явно</strong> — это гарантирует мгновенную проверку интерфейсов между модулями и предсказуемый C ABI.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>СИНТАКСИС ЗАГОЛОВКА:</strong> <code class="inl">fn имя_функции(арг1: Тип1, арг2: Тип2) -&gt; ТипВозврата:</code>.
+            </li>
+            <li>
+                <strong>ПРОЦЕДУРЫ БЕЗ ВОЗВРАТА (VOID):</strong> Если функция ничего не возвращает, стрелка <code class="inl">-&gt; Тип</code> опускается. Внутри такой функции можно использовать пустой оператор <code class="inl">return</code> для досрочного выхода.
+            </li>
+            <li>
+                <strong>НЕИЗМЕНЯЕМОСТЬ ПАРАМЕТРОВ ПО УМОЛЧАНИЮ:</strong> Параметры, переданные по значению (например, <code class="inl">x: i32</code>), являются локальными копиями в регистрах или стеке. Чтобы изменить внешнюю переменную или большую структуру без копирования, передавайте указатель <code class="inl">ptr[T]</code>.
+            </li>
+            <li>
+                <strong>ПОРЯДОК ОБЪЯВЛЕНИЯ:</strong> В F1ux не требуются предварительные прототипы (forward declarations), как в C/C++. Вы можете вызывать функцию <code class="inl">helper()</code> из <code class="inl">main()</code>, даже если <code class="inl">helper()</code> описана ниже в файле.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>functions_basic.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre># Функция с возвращаемым значением типа f32
+fn lerp_f32(a: f32, b: f32, t: f32) -> f32:
+    return a + (b - a) * t
+
+# Процедура без возвращаемого значения (void)
+fn log_vector(label: str, v: vec3):
+    print(label, "-> X:", v.x, "Y:", v.y, "Z:", v.z)
+
+# Точка входа в исполняемую программу
+fn main():
+    let pos = vec3(0.0, 10.0, 5.0)
+    let smoothed = lerp_f32(0.0, pos.y, 0.25)
+    log_vector("CAMERA_POS", vec3(pos.x, smoothed, pos.z))</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 5.2 -->
+        <h3 class="sub-h">5.2. Точка входа <code class="inl">main()</code> и коды возврата ОС</h3>
+        <p class="text">
+            Каждый исполняемый проект обязан содержать ровно одну функцию <code class="inl">main</code> в файле, указанном в поле <code class="inl">entry</code> файла <code class="inl">project.f1xproj</code>. Допускаются две канонические сигнатуры точки входа:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ПОВЕДЕНИЕ ПРИ ЗАВЕРШЕНИИ</th>
+                    <th>СЦЕНАРИЙ ПРИМЕНЕНИЯ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">fn main():</code></td>
+                    <td>Автоматически возвращает операционной системе код <code class="inl">0</code> (успех).</td>
+                    <td>Графические приложения, 3D-игры, нейросетевые тренеры.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">fn main() -&gt; i32:</code></td>
+                    <td>Возвращает явный целочисленный код выхода (<code class="inl">exit code</code>) в ОС.</td>
+                    <td>Консольные утилиты, пайплайны сборки, автотесты.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 5.3 -->
+        <h3 class="sub-h">5.3. Аргументы по умолчанию и именованные вызовы</h3>
+        <p class="text">
+            Для упрощения API графических и математических функций (например, <code class="inl">gfx.Window</code> или <code class="inl">win.draw_rect</code>) в F1ux встроены значения параметров по умолчанию и вызов по имени аргумента.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ПРАВИЛО РАСПОЛОЖЕНИЯ:</strong> Все параметры со значениями по умолчанию должны находиться <strong>после</strong> обязательных параметров в сигнатуре функции.
+            </li>
+            <li>
+                <strong>ПОДСТАНОВКА В COMPILE-TIME:</strong> Значения по умолчанию должны быть константными выражениями этапа компиляции. При пропуске аргумента компилятор подставляет константу напрямую в точку вызова с нулевыми накладными расходами в рантайме.
+            </li>
+            <li>
+                <strong>ИМЕНОВАННЫЕ АРГУМЕНТЫ (<code class="inl">name = value</code>):</strong> Позволяют передавать параметры в любом порядке и пропускать необязательные аргументы в середине списка, повышая читаемость кода.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>default_and_named_args.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn create_layer(
+    in_features: i32,
+    out_features: i32,
+    use_bias: bool = true,
+    init_scale: f32 = 0.02,
+    dropout: f32 = 0.0
+):
+    print("Layer:", in_features, "->", out_features, "Bias:", use_bias, "Dropout:", dropout)
+
+fn main():
+    # 1. Вызов только с обязательными аргументами (используются все дефолты)
+    create_layer(128, 64)
+
+    # 2. Позиционный вызов с переопределением одного параметра
+    create_layer(128, 64, false)
+
+    # 3. Именованный вызов: пропускаем use_bias и init_scale, задаём только dropout
+    create_layer(in_features = 512, out_features = 256, dropout = 0.15)
+
+    # 4. Смешанный вызов (сначала позиционные, затем именованные в любом порядке)
+    create_layer(64, 32, dropout = 0.5, use_bias = false)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 5.4 -->
+        <h3 class="sub-h">5.4. Встраивание функций (<code class="inl">inline</code>) и оптимизации</h3>
+        <p class="text">
+            В горячих циклах (например, при попиксельной обработке или векторной физике) накладные расходы на инструкцию <code class="inl">CALL</code> и сохранение регистров можно полностью устранить с помощью модификатора <code class="inl">inline</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>inline_functions.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre># Тело функции будет напрямую встроено в машинный код вызывающей стороны
+inline fn fast_clamp(x: f32, lo: f32, hi: f32) -> f32:
+    if x < lo: return lo
+    if x > hi: return hi
+    return x
+
+fn main():
+    let v: f32 = 1.45
+    # На x86-64 скомпилируется в пару инструкций MAXSS / MINSS без вызова функции
+    let clamped = fast_clamp(v, 0.0, 1.0)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 5.5 -->
+        <h3 class="sub-h">5.5. Система модулей и директива <code class="inl">import</code></h3>
+        <p class="text">
+            Каждый файл с расширением <code class="inl">.f1x</code> является отдельным пространством имён (модулем). Все функции, структуры (<code class="inl">struct</code>) и константы (<code class="inl">const</code>), объявленные на верхнем уровне файла, автоматически экспортируются и доступны для импорта из других файлов проекта.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФОРМА ЗАПИСИ <code class="inl">import</code></th>
+                    <th>ГДЕ ИЩЕТ КОМПИЛЯТОР</th>
+                    <th>КАК ОБРАЩАТЬСЯ В КОДЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">import gfx</code></td>
+                    <td>Встроенные модули стандартной библиотеки (<code class="inl">gfx</code>, <code class="inl">ml</code>, <code class="inl">math</code>, <code class="inl">mem</code>, <code class="inl">input</code>, <code class="inl">audio</code>).</td>
+                    <td>Через префикс модуля: <code class="inl">gfx.Window(...)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">import physics</code></td>
+                    <td>Файл <code class="inl">src/physics.f1x</code> относительно корня исходников проекта.</td>
+                    <td>Через имя файла: <code class="inl">physics.step(dt)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">import ai.transformer</code></td>
+                    <td>Вложенный путь <code class="inl">src/ai/transformer.f1x</code> (точка разделяет каталоги).</td>
+                    <td>По последнему сегменту: <code class="inl">transformer.Attention(...)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">import ai.transformer as tf</code></td>
+                    <td>Тот же файл <code class="inl">src/ai/transformer.f1x</code> с назначением короткого псевдонима.</td>
+                    <td>По псевдониму: <code class="inl">tf.Attention(...)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">import "native_lib.f1xh"</code></td>
+                    <td>Заголовочный файл FFI в <code class="inl">src/</code> для подключения C/C++/Rust библиотек.</td>
+                    <td>Напрямую по имени функции: <code class="inl">c_fast_fft(...)</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 5.6 -->
+        <h3 class="sub-h">5.6. Пример многофайлового проекта</h3>
+        <p class="text">
+            Ниже показано, как разделить математическую модель и основной цикл рендеринга на два независимых модуля в директории <code class="inl">src/</code>:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/particles.f1x (Модуль симуляции)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+const GRAVITY: f32 = -9.81
+
+struct Particle:
+    pos: vec3
+    vel: vec3
+    life: f32
+
+fn step_particle(p: ptr[Particle], dt: f32):
+    if p.life <= 0.0:
+        return
+    p.vel.y += GRAVITY * dt
+    p.pos += p.vel * dt
+    p.life -= dt</pre>
+        </div>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/main.f1x (Главный модуль приложения)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import particles as pt
+
+fn main():
+    let win = gfx.Window("F1UX MODULES", 800, 600)
+    
+    # Используем структуру и константу из импортированного модуля
+    let spark = pt.Particle(
+        pos = vec3(400.0, 300.0, 0.0),
+        vel = vec3(45.0, 120.0, 0.0),
+        life = 3.0
+    )
+
+    while win.is_open():
+        let dt = win.delta_time()
+        pt.step_particle(&spark, dt)
+
+        win.clear(gfx.Color.Black)
+        if spark.life > 0.0:
+            win.draw_circle(spark.pos.x, spark.pos.y, radius = 6.0, color = gfx.Color.Orange)
+        win.present()</pre>
+        </div>
+
+        <p class="text">
+            <em>Примечание о циклических зависимостях:</em> Компилятор F1ux разрешает взаимный импорт типов (<code class="inl">struct</code>) между двумя модулями (например, когда <code class="inl">player.f1x</code> ссылается на <code class="inl">ptr[Enemy]</code>, а <code class="inl">enemy.f1x</code> — на <code class="inl">ptr[Player]</code>), так как размеры всех указателей на <code class="inl">x86-64</code> фиксированы и равны 8 байтам.
+        </p>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

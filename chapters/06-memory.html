@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [06] // Структуры и управление памятью</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [06] СТРУКТУРЫ И УПРАВЛЕНИЕ ПАМЯТЬЮ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [06] // STRUCTS, ALIGNMENT &amp; ZERO-GC MEMORY</div>
+            <h2>Структуры и управление памятью</h2>
+        </div>
+
+        <p class="text">
+            В <strong>F1ux</strong> нет виртуальной машины, скрытого подсчёта ссылок и фонового сборщика мусора (Garbage Collector). Вы полностью контролируете расположение байтов в оперативной памяти, время жизни объектов и кэш-локальность данных.
+        </p>
+        <p class="text">
+            Вместо медленных цепочек мелких аллокаций в куче F1ux продвигает подход <strong>Data-Oriented Design</strong>: плоские структуры <code class="inl">struct</code>, размещение массивов структур подряд в памяти и использование линейных арен (<code class="inl">mem.Arena</code>), которые выделяют память за пару инструкций процессора.
+        </p>
+
+        <!-- РАЗДЕЛ 6.1 -->
+        <h3 class="sub-h">6.1. Объявление и инициализация структур (<code class="inl">struct</code>)</h3>
+        <p class="text">
+            Структуры в F1ux — это агрегаты данных с плоской раскладкой в памяти (полностью совместимые с <code class="inl">struct</code> в C и C++). Внутри структуры не хранятся скрытые указатели на таблицы виртуальных методов (<code class="inl">vtable</code>) или заголовки рантайма: размер структуры равен сумме размеров её полей с учётом выравнивания.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ЗНАЧЕНИЯ ПОЛЕЙ ПО УМОЛЧАНИЮ:</strong> При объявлении структуры вы можете задать константные значения по умолчанию для любого поля. При создании экземпляра такие поля можно не указывать.
+            </li>
+            <li>
+                <strong>ВЛОЖЕННЫЕ СТРУКТУРЫ:</strong> Одна структура может содержать другую структуру по значению (встраивается прямо в тело родительской структуры без лишней косвенности) или по указателю <code class="inl">ptr[OtherStruct]</code>.
+            </li>
+            <li>
+                <strong>СОЗДАНИЕ ЭКЗЕМПЛЯРА:</strong> Выполняется через конструктор <code class="inl">StructName(field1 = val1, field2 = val2)</code>. Если для всех полей заданы дефолты, допустим вызов <code class="inl">StructName()</code>.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>structs_definition.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>struct Transform:
+    pos: vec3 = vec3(0.0, 0.0, 0.0)
+    rot: vec3 = vec3(0.0, 0.0, 0.0)
+    scale: f32 = 1.0
+
+struct RigidBody:
+    transform: Transform        # вложенная структура (встраивается по значению)
+    velocity: vec3 = vec3(0.0, 0.0, 0.0)
+    mass: f32 = 1.0
+    is_static: bool = false
+
+fn main():
+    # Частичная инициализация (остальные поля берут значения по умолчанию)
+    let crate = RigidBody(
+        transform = Transform(pos = vec3(10.0, 5.0, -2.0)),
+        mass = 25.0
+    )
+
+    # Инициализация полностью по умолчанию
+    let default_body = RigidBody()
+    print("Crate mass:", crate.mass, "Default scale:", default_body.transform.scale)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 6.2 -->
+        <h3 class="sub-h">6.2. Выравнивание полей в памяти x86-64 (Alignment &amp; Padding)</h3>
+        <p class="text">
+            Процессор <code class="inl">x86-64</code> считывает данные из оперативной памяти словами по 4, 8, 16 или 32 байта. Невыровненное обращение к памяти замедляет выполнение, а для 256-битных инструкций <strong>AVX2</strong> (<code class="inl">VMOVAPS</code>) невыровненный адрес вызывает аппаратное исключение (<code class="inl">Segmentation Fault</code>).
+        </p>
+        <p class="text">
+            Компилятор F1ux автоматически выравнивает каждое поле структуры по границе, кратной его собственному размеру, добавляя невидимые байты заполнения (<strong>padding</strong>), а общий размер структуры округляет до кратности самого крупного поля.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ПОРЯДОК ПОЛЕЙ</th>
+                    <th>СХЕМА В ПАМЯТИ (БАЙТЫ)</th>
+                    <th>ИТОГОВЫЙ РАЗМЕР</th>
+                    <th>ЭФФЕКТИВНОСТЬ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Неоптимальный:<br><code class="inl">flag: bool</code> (1B)<br><code class="inl">id: i64</code> (8B)<br><code class="inl">tag: u8</code> (1B)</td>
+                    <td><code class="inl">[flag:1] + [pad:7] + [id:8] + [tag:1] + [pad:7]</code></td>
+                    <td><strong>24 байта</strong><br>(14 байт потерь)</td>
+                    <td>Низкая: 58% структуры занимает пустой padding.</td>
+                </tr>
+                <tr>
+                    <td>Оптимальный (от крупных к мелким):<br><code class="inl">id: i64</code> (8B)<br><code class="inl">flag: bool</code> (1B)<br><code class="inl">tag: u8</code> (1B)</td>
+                    <td><code class="inl">[id:8] + [flag:1] + [tag:1] + [pad:6]</code></td>
+                    <td><strong>16 байт</strong><br>(6 байт потерь)</td>
+                    <td>Высокая: в одну 64-байтную кэш-линию L1 помещается 4 структуры вместо 2.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ИНСПЕКЦИЯ В COMPILE-TIME (<code class="inl">sizeof</code> / <code class="inl">alignof</code>):</strong> Встроенные функции <code class="inl">sizeof[T]()</code> и <code class="inl">alignof[T]()</code> возвращают точный размер и выравнивание любого типа в байтах (<code class="inl">u64</code>) на этапе компиляции.
+            </li>
+            <li>
+                <strong>ЯВНОЕ SIMD-ВЫРАВНИВАНИЕ (<code class="inl">@align(32)</code>):</strong> Атрибут перед <code class="inl">struct</code> заставляет компилятор выравнивать структуру по границе 32 или 64 байта (размер кэш-линии процессора и регистров AVX2).
+            </li>
+            <li>
+                <strong>УПАКОВАННЫЕ СТРУКТУРЫ (<code class="inl">@packed</code>):</strong> Отключает автоматический padding между полями. Применяется исключительно для парсинга сетевых пакетов и бинарных заголовков файлов.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>memory_layout.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>@align(32)
+struct SimdParticleBlock:
+    x: arr[f32, 8]      # 32 байта — ложится ровно в один YMM-регистр AVX2
+    y: arr[f32, 8]      # 32 байта
+    z: arr[f32, 8]      # 32 байта
+    vx: arr[f32, 8]     # 32 байта
+
+@packed
+struct PacketHeader:
+    magic: u16          # смещение 0 (2 байта)
+    packet_id: u32      # смещение 2 (4 байта, без padding)
+    flags: u8           # смещение 6 (1 байт)
+
+fn main():
+    print("SimdBlock size:", sizeof[SimdParticleBlock](), "align:", alignof[SimdParticleBlock]())
+    print("PacketHeader size:", sizeof[PacketHeader]())     # ровно 7 байт</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 6.3 -->
+        <h3 class="sub-h">6.3. Работа с указателями на структуры через точку (<code class="inl">.</code>)</h3>
+        <p class="text">
+            В C и C++ программист обязан различать обращение к полю по значению (<code class="inl">obj.field</code>) и по указателю (<code class="inl">ptr-&gt;field</code>). В <strong>F1ux</strong> оператор стрелки <code class="inl">-&gt;</code> исключён из синтаксиса: точка <code class="inl">.</code> работает одинаково и для самой структуры, и для указателя <code class="inl">ptr[Struct]</code>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>АВТОМАТИЧЕСКОЕ РАЗЫМЕНОВАНИЕ:</strong> Когда компилятор видит выражение <code class="inl">p.hp -= 10</code>, где <code class="inl">p</code> имеет тип <code class="inl">ptr[Player]</code>, он автоматически вычисляет смещение поля <code class="inl">hp</code> от базового адреса в регистре и генерирует инструкцию записи в память.
+            </li>
+            <li>
+                <strong>ПЕРЕДАЧА ПО УКАЗАТЕЛЮ В ФУНКЦИИ:</strong> Все структуры размером больше 16 байт рекомендуется передавать в функции как <code class="inl">ptr[Struct]</code> через оператор взятия адреса <code class="inl">&amp;obj</code>, чтобы избежать копирования данных в стеке.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>struct_pointers.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>struct NeuralNode:
+    activation: f32
+    bias: f32
+    fired: bool
+
+fn activate_node(node: ptr[NeuralNode], input_sum: f32):
+    # Обращение к полям через точку, несмотря на то что node — это ptr[NeuralNode]
+    let total = input_sum + node.bias
+    if total > 0.0:
+        node.activation = total
+        node.fired = true
+    else:
+        node.activation = 0.0
+        node.fired = false
+
+fn main():
+    let n = NeuralNode(activation = 0.0, bias = -0.5, fired = false)
+    
+    # Передаём адрес структуры через '&'
+    activate_node(&n, 1.25)
+    print("Activation:", n.activation, "Fired:", n.fired)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 6.4 -->
+        <h3 class="sub-h">6.4. Линейные арены (<code class="inl">mem.Arena</code>)</h3>
+        <p class="text">
+            Классический системный аллокатор (<code class="inl">malloc</code> / <code class="inl">free</code>) слишком медленный для игровых циклов и вычислений ИИ: он ищет свободные блоки в списках, блокирует потоки мьютексами и фрагментирует память.
+        </p>
+        <p class="text">
+            Основной инструмент управления динамической памятью в F1ux — <strong>линейная арена</strong> (<code class="inl">mem.Arena</code>). Арена один раз запрашивает у ОС большой непрерывный блок виртуальной памяти, а каждое выделение внутри неё сводится к простому сдвигу указателя смещения (<code class="inl">offset += aligned_size</code>).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>МЕТОД <code class="inl">mem.Arena</code></th>
+                    <th>СЛОЖНОСТЬ</th>
+                    <th>ОПИСАНИЕ И ПОВЕДЕНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">mem.Arena(capacity_bytes)</code></td>
+                    <td><code class="inl">O(1)</code> (системный вызов)</td>
+                    <td>Резервирует непрерывный буфер заданного размера (например, <code class="inl">64 * 1024 * 1024</code> для 64 МБ).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arena.alloc[T](count = 1)</code></td>
+                    <td><code class="inl">O(1)</code> (~2 такта CPU)</td>
+                    <td>Выделяет память под <code class="inl">count</code> элементов типа <code class="inl">T</code>, автоматически выравнивая адрес по <strong>32 байта</strong> (под AVX2), обнуляет память и возвращает <code class="inl">ptr[T]</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arena.push[T](value)</code></td>
+                    <td><code class="inl">O(1)</code> (~3 такта CPU)</td>
+                    <td>Выделяет место под один экземпляр <code class="inl">T</code>, копирует туда <code class="inl">value</code> и возвращает <code class="inl">ptr[T]</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arena.used()</code> / <code class="inl">arena.cap()</code></td>
+                    <td><code class="inl">O(1)</code></td>
+                    <td>Возвращает количество занятых байт и общую ёмкость арены (<code class="inl">u64</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arena.reset()</code></td>
+                    <td><code class="inl">O(1)</code> (1 инструкция)</td>
+                    <td>Мгновенно освобождает <strong>все</strong> объекты внутри арены, сбрасывая указатель смещения в <code class="inl">0</code> без возврата памяти ОС. Идеально в конце кадра игры или батча нейросети.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arena.destroy()</code></td>
+                    <td><code class="inl">O(1)</code> (системный вызов)</td>
+                    <td>Полностью освобождает буфер арены и возвращает страницы памяти операционной системе.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>arena_frame_loop.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import mem
+
+struct RayHit:
+    point: vec3
+    normal: vec3
+    distance: f32
+
+fn main():
+    let win = gfx.Window("F1UX ARENA DEMO", 800, 600)
+
+    # Постоянная арена уровня (живёт всё время работы программы)
+    let level_arena = mem.Arena(32 * 1024 * 1024)
+
+    # Временная кадрово-ориентированная арена (очищается каждый кадр)
+    let frame_arena = mem.Arena(4 * 1024 * 1024)
+
+    while win.is_open():
+        # Выделяем массив из 10 000 попаданий лучей за ~2 наносекунды
+        let hits = frame_arena.alloc[RayHit](10000)
+        hits[0] = RayHit(point = vec3(1.0, 2.0, 3.0), normal = vec3(0.0, 1.0, 0.0), distance = 12.5)
+
+        # Копируем одиночную структуру в арену одной командой
+        let single_hit = frame_arena.push[RayHit](hits[0])
+        print("Hit dist:", single_hit.distance, "Used bytes:", frame_arena.used())
+
+        win.clear(gfx.Color.Black)
+        win.present()
+
+        # В конце кадра вся временная память сбрасывается за одну инструкцию
+        frame_arena.reset()
+
+    frame_arena.destroy()
+    level_arena.destroy()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 6.5 -->
+        <h3 class="sub-h">6.5. Ручное управление кучей и низкоуровневые операции (<code class="inl">mem</code>)</h3>
+        <p class="text">
+            Когда размер буфера заранее неизвестен и время его жизни не привязано к кадру или арене (например, загрузка большой 3D-модели или динамический буфер сетевых пакетов), модуль <code class="inl">mem</code> предоставляет прямые функции управления системной кучей с поддержкой выравнивания:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ МОДУЛЯ <code class="inl">mem</code></th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">mem.alloc[T](count: u64) -&gt; ptr[T]</code></td>
+                    <td>Выделяет в куче выровненный по 32 байта блок под <code class="inl">count</code> элементов типа <code class="inl">T</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">mem.realloc[T](p: ptr[T], new_count: u64) -&gt; ptr[T]</code></td>
+                    <td>Изменяет размер ранее выделенного блока в куче с сохранением существующих данных.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">mem.free[T](p: ptr[T])</code></td>
+                    <td>Освобождает блок памяти в куче. Безопасно игнорирует <code class="inl">null</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">mem.copy(dst: ptr[u8], src: ptr[u8], bytes: u64)</code></td>
+                    <td>Быстрое побайтовое копирование блоков памяти (аналог <code class="inl">memcpy</code> с AVX2-ускорением).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">mem.zero(dst: ptr[u8], bytes: u64)</code></td>
+                    <td>Заполняет область памяти нулями (аналог <code class="inl">memset(dst, 0, bytes)</code>).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>heap_management.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+fn main():
+    # Выделяем буфер на 1024 числа f32 в системной куче
+    let weights = mem.alloc[f32](1024)
+    if weights == null:
+        print("Out of memory!")
+        return
+
+    # Обнуляем весь буфер (1024 * 4 байта = 4096 байт)
+    mem.zero(weights as ptr[u8], 1024 * sizeof[f32]())
+    weights[0] = 0.75
+
+    # Расширяем буфер до 2048 элементов
+    weights = mem.realloc[f32](weights, 2048)
+    print("Preserved weight[0]:", weights[0])
+
+    # Обязательно освобождаем память при завершении
+    mem.free(weights)
+    weights = null</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

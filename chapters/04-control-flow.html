@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [04] // Условия, циклы и управление потоком</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [04] УСЛОВИЯ, ЦИКЛЫ И УПРАВЛЕНИЕ ПОТОКОМ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [04] // BRANCHING, RANGES &amp; LOOPS</div>
+            <h2>Условия, циклы и управление потоком</h2>
+        </div>
+
+        <p class="text">
+            Конструкции управления потоком в <strong>F1ux</strong> используют чистый синтаксис на отступах в духе Python, но транслируются в прямые инструкции условных и безусловных переходов процессора <code class="inl">x86-64</code> (<code class="inl">CMP</code>, <code class="inl">TEST</code>, <code class="inl">JE</code>, <code class="inl">JNE</code>, <code class="inl">JMP</code>) без создания объектов-итераторов в куче.
+        </p>
+
+        <!-- РАЗДЕЛ 4.1 -->
+        <h3 class="sub-h">4.1. Условные ветвления (if / elif / else)</h3>
+        <p class="text">
+            Конструкция ветвления состоит из обязательной ветки <code class="inl">if</code>, произвольного числа дополнительных проверок <code class="inl">elif</code> и необязательной ветки по умолчанию <code class="inl">else</code>. Каждое условие должно строго вычисляться в тип <code class="inl">bool</code>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>СТРОГИЙ ТИП УСЛОВИЯ (<code class="inl">bool</code>):</strong> В отличие от C++ или Python, передача числа (<code class="inl">i32</code>) или указателя (<code class="inl">ptr[T]</code>) напрямую в <code class="inl">if</code> запрещена. Всегда пишите явное сравнение: <code class="inl">if count &gt; 0:</code> или <code class="inl">if ptr != null:</code>.
+            </li>
+            <li>
+                <strong>БЕЗ СКОБОК ВОКРУГ УСЛОВИЯ:</strong> Круглые скобки вокруг всего условия не требуются — используйте их только для группировки сложных логических выражений с <code class="inl">and</code> / <code class="inl">or</code>.
+            </li>
+            <li>
+                <strong>ОДНОСТРОЧНЫЙ ФОРМАТ:</strong> Если тело ветки состоит из одной простой инструкции (например, <code class="inl">return</code> или <code class="inl">break</code>), допускается запись в одну строку после двоеточия.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>branching.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn classify_latency(ms: f32) -> str:
+    if ms < 0.0:
+        return "INVALID"
+    elif ms <= 8.33:
+        return "120+ FPS (OPTIMAL)"
+    elif ms <= 16.67:
+        return "60 FPS (STABLE)"
+    else:
+        return "FRAME DROP"
+
+fn check_pointer(buf: ptr[f32]):
+    # Однострочная запись допускается для простых инструкций
+    if buf == null: return
+
+    if buf[0] > 1.0 or buf[0] < -1.0:
+        print("Value out of normalized range:", buf[0])</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 4.2 -->
+        <h3 class="sub-h">4.2. Тернарный оператор (условное выражение)</h3>
+        <p class="text">
+            Для компактного выбора одного из двух значений прямо внутри выражения используется Python-подобный тернарный синтаксис: <code class="inl">&lt;значение_если_true&gt; if &lt;условие&gt; else &lt;значение_если_false&gt;</code>.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>СОВМЕСТИМОСТЬ ТИПОВ:</strong> Обе ветви тернарного выражения обязаны иметь строго одинаковый тип. Выражение <code class="inl">10 if flag else 3.14</code> вызовет ошибку компиляции <code class="inl">TypeMismatchError</code>.
+            </li>
+            <li>
+                <strong>ЛЕНИВОЕ ВЫЧИСЛЕНИЕ:</strong> Вычисляется только та ветка, которая соответствует результату условия. Для скалярных типов компилятор заменяет ветвление на инструкцию <code class="inl">CMOV</code> (Conditional Move), избегая сброса конвейера процессора.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>ternary_expr.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let is_sprint = true
+    let base_speed: f32 = 5.0
+
+    # Вычисляется в f32 через инструкцию CMOV без ветвления
+    let current_speed = base_speed * 1.8 if is_sprint else base_speed
+
+    # Вложенные тернарные выражения (рекомендуется группировать скобками)
+    let hp = 15
+    let status = "CRITICAL" if hp <= 20 else ("WOUNDED" if hp < 100 else "FULL")
+    print("Speed:", current_speed, "Status:", status)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 4.3 -->
+        <h3 class="sub-h">4.3. Цикл <code class="inl">for</code> и диапазоны (<code class="inl">..</code>, <code class="inl">..=</code>, <code class="inl">step</code>)</h3>
+        <p class="text">
+            Цикл <code class="inl">for</code> в F1ux работает поверх встроенных целочисленных диапазонов и компилируется в чистый регистровый счётчик без накладных расходов. Счётчик цикла автоматически получает тот же целочисленный тип, что и границы диапазона (<code class="inl">i32</code> по умолчанию).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>СИНТАКСИС ДИАПАЗОНА</th>
+                    <th>МАТЕМАТИЧЕСКИЙ ИНТЕРВАЛ</th>
+                    <th>ОПИСАНИЕ И ПРИМЕР ПОСЛЕДОВАТЕЛЬНОСТИ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">start..end</code></td>
+                    <td><code class="inl">[start, end)</code></td>
+                    <td><strong>Полуоткрытый диапазон:</strong> включает <code class="inl">start</code>, но <strong>не включает</strong> <code class="inl">end</code>. Идеален для индексации массивов <code class="inl">0..len</code>. Пример <code class="inl">0..4</code> → <code class="inl">0, 1, 2, 3</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">start..=end</code></td>
+                    <td><code class="inl">[start, end]</code></td>
+                    <td><strong>Закрытый диапазон:</strong> включает обе границы (<code class="inl">start</code> и <code class="inl">end</code>). Пример <code class="inl">1..=4</code> → <code class="inl">1, 2, 3, 4</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">start..end step k</code></td>
+                    <td><code class="inl">start + n * k &lt; end</code></td>
+                    <td><strong>Диапазон с положительным шагом:</strong> увеличивает счётчик на <code class="inl">k</code> на каждой итерации. Пример <code class="inl">0..10 step 3</code> → <code class="inl">0, 3, 6, 9</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">start..end step -k</code></td>
+                    <td><code class="inl">start - n * k &gt; end</code></td>
+                    <td><strong>Обратный отсчёт:</strong> уменьшает счётчик при отрицательном шаге. Пример <code class="inl">5..=1 step -1</code> → <code class="inl">5, 4, 3, 2, 1</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>for_ranges.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    # 1. Стандартный обход индексов буфера размером 128 элементов (0..127)
+    for i in 0..128:
+        # i имеет тип i32
+        pass
+
+    # 2. Включительный диапазон для математических сумм (1 + 2 + ... + 10)
+    let sum = 0
+    for n in 1..=10:
+        sum += n
+    print("Sum 1..=10:", sum)       # 55
+
+    # 3. Векторный проход блоками по 8 элементов (под регистры AVX2)
+    let total_floats = 1024
+    for offset in 0..total_floats step 8:
+        # Обработка блока [offset .. offset + 7]
+        pass
+
+    # 4. Обратный отсчёт с включением нижней границы
+    for countdown in 5..=1 step -1:
+        print("T-minus:", countdown)</pre>
+        </div>
+
+        <p class="text">
+            <em>Примечание:</em> Границы <code class="inl">start</code>, <code class="inl">end</code> и шаг <code class="inl">step</code> вычисляются <strong>один раз</strong> перед входом в цикл. Изменение переменных, задававших границы, внутри тела цикла не влияет на количество итераций.
+        </p>
+
+        <!-- РАЗДЕЛ 4.4 -->
+        <h3 class="sub-h">4.4. Цикл с предусловием (<code class="inl">while</code>)</h3>
+        <p class="text">
+            Цикл <code class="inl">while</code> выполняет блок инструкций до тех пор, пока условие истинно (<code class="inl">true</code>). В F1ux это основная конструкция для главного игрового цикла, рендеринга кадров и итеративных алгоритмов сходимости в машинном обучении.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>while_loop.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+
+fn main():
+    # 1. Классический итеративный цикл с условием сходимости
+    let error: f32 = 1.0
+    let epoch = 0
+
+    while error > 0.001 and epoch < 1000:
+        error *= 0.92
+        epoch += 1
+
+    print("Converged at epoch:", epoch, "error:", error)
+
+    # 2. Главный цикл приложения / игры
+    let win = gfx.Window("F1UX LOOP", 800, 600)
+    while win.is_open():
+        win.clear(gfx.Color.Black)
+        win.present()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 4.5 -->
+        <h3 class="sub-h">4.5. Управление итерациями (<code class="inl">break</code>, <code class="inl">continue</code>, <code class="inl">pass</code>)</h3>
+        <p class="text">
+            Внутри любого цикла <code class="inl">for</code> или <code class="inl">while</code> доступны три ключевых слова управления:
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong><code class="inl">break</code>:</strong> Немедленно прерывает выполнение текущего (самого внутреннего) цикла и передаёт управление первой инструкции после него.
+            </li>
+            <li>
+                <strong><code class="inl">continue</code>:</strong> Досрочно завершает текущую итерацию и переходит к следующей проверке условия (в <code class="inl">while</code>) или следующему значению счётчика (в <code class="inl">for</code>).
+            </li>
+            <li>
+                <strong><code class="inl">pass</code>:</strong> Пустая операция (<code class="inl">NOP</code>). Используется как синтаксический заполнитель в пустых блоках кода на этапе прототипирования.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>break_continue.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn find_first_nan(data: ptr[f32], len: i32) -> i32:
+    let found_idx = -1
+
+    for i in 0..len:
+        let val = data[i]
+
+        # Пропускаем нулевые элементы
+        if val == 0.0:
+            continue
+
+        # Стандартная проверка на NaN (число не равно самому себе по IEEE 754)
+        if val != val:
+            found_idx = i
+            break           # немедленно выходим из цикла
+
+    return found_idx</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

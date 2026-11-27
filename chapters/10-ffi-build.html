@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [10] // FFI, внешние библиотеки и сборка</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [10] FFI, ВНЕШНИЕ БИБЛИОТЕКИ И СБОРКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [10] // C ABI FFI, PROJECT CONFIG &amp; CROSS-COMPILATION</div>
+            <h2>FFI, внешние библиотеки и сборка (<code class="inl">.f1xh</code>, <code class="inl">CLI</code>)</h2>
+        </div>
+
+        <p class="text">
+            Ни один новый язык не существует в вакууме. Чтобы вы могли сразу использовать проверенные временем движки (OpenBLAS, ONNX Runtime, llama.cpp, SQLite, физические и криптографические библиотеки), <strong>F1ux</strong> поддерживает прямой вызов нативного кода на уровне машинных инструкций через стандартный интерфейс <strong>C ABI</strong> (Application Binary Interface).
+        </p>
+
+        <!-- РАЗДЕЛ 10.1 -->
+        <h3 class="sub-h">10.1. Совместимость с C ABI и соответствие типов</h3>
+        <p class="text">
+            При вызове внешней функции из <code class="inl">.so</code>, <code class="inl">.dll</code> или статического архива <code class="inl">.a</code> компилятор F1ux не создаёт промежуточных обёрток и не выполняет маршалинг данных. Аргументы напрямую загружаются в регистры процессора согласно правилам целевой ОС (System V AMD64 ABI для Linux/macOS и Microsoft x64 ABI для Windows).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ТИП В F1UX</th>
+                    <th>ТИП В C / C++</th>
+                    <th>ТИП В RUST (<code class="inl">#[repr(C)]</code>)</th>
+                    <th>РАЗМЕР (X86-64)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">i8</code> / <code class="inl">u8</code></td>
+                    <td><code class="inl">int8_t</code> / <code class="inl">uint8_t</code></td>
+                    <td><code class="inl">i8</code> / <code class="inl">u8</code></td>
+                    <td>1 байт</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">i32</code> / <code class="inl">u32</code></td>
+                    <td><code class="inl">int32_t</code> / <code class="inl">uint32_t</code></td>
+                    <td><code class="inl">i32</code> / <code class="inl">u32</code></td>
+                    <td>4 байта</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">i64</code> / <code class="inl">u64</code></td>
+                    <td><code class="inl">int64_t</code> / <code class="inl">uint64_t</code></td>
+                    <td><code class="inl">i64</code> / <code class="inl">u64</code></td>
+                    <td>8 байт</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f32</code> / <code class="inl">f64</code></td>
+                    <td><code class="inl">float</code> / <code class="inl">double</code></td>
+                    <td><code class="inl">f32</code> / <code class="inl">f64</code></td>
+                    <td>4 / 8 байт</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">bool</code></td>
+                    <td><code class="inl">bool</code> (<code class="inl">&lt;stdbool.h&gt;</code>)</td>
+                    <td><code class="inl">bool</code></td>
+                    <td>1 байт</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ptr[T]</code></td>
+                    <td><code class="inl">T*</code> (или <code class="inl">void*</code> для <code class="inl">ptr[u8]</code>)</td>
+                    <td><code class="inl">*mut T</code> / <code class="inl">*const T</code></td>
+                    <td>8 байт</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">s.cstr()</code></td>
+                    <td><code class="inl">const char*</code> (null-terminated)</td>
+                    <td><code class="inl">*const c_char</code></td>
+                    <td>8 байт</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 10.2 -->
+        <h3 class="sub-h">10.2. Заголовочные файлы (<code class="inl">.f1xh</code>) и директива <code class="inl">extern</code></h3>
+        <p class="text">
+            Чтобы не смешивать основной код программы с объявлениями внешних библиотек, сигнатуры FFI выносятся в специальные заголовочные файлы с расширением <code class="inl">.f1xh</code> (<em>F1ux Header</em>).
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>БЛОК <code class="inl">extern "libname":</code>:</strong> Сообщает компилятору и линкеру, что перечисленные внутри функции экспортированы без искажения имён (без C++ name mangling) и находятся в библиотеке <code class="inl">libname</code> (<code class="inl">lib&lt;name&gt;.so</code> на Linux или <code class="inl">&lt;name&gt;.dll</code> / <code class="inl">&lt;name&gt;.lib</code> на Windows).
+            </li>
+            <li>
+                <strong>ПЕРЕДАЧА ТЕНЗОРОВ И СТРУКТУР В C/C++:</strong> Любая структура <code class="inl">struct</code> в F1ux имеет идентичное выравнивание с C-структурой. Для передачи тензора в C++ библиотеку передавайте указатель на его буфер <code class="inl">my_tensor.data</code> и размерности.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/fast_dsp.cpp (Внешний код на C++, скомпилированный в libfast_dsp.so / fast_dsp.dll)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>#include &lt;cmath&gt;
+#include &lt;cstdint&gt;
+
+// Обязательно extern "C", чтобы C++ не искажал имена функций
+extern "C" {
+    void apply_lowpass_filter(float* buffer, int32_t count, float alpha) {
+        if (!buffer || count &lt;= 1) return;
+        for (int32_t i = 1; i &lt; count; ++i) {
+            buffer[i] = buffer[i - 1] + alpha * (buffer[i] - buffer[i - 1]);
+        }
+    }
+
+    float compute_energy(const float* buffer, int32_t count) {
+        float sum = 0.0f;
+        for (int32_t i = 0; i &lt; count; ++i) {
+            sum += buffer[i] * buffer[i];
+        }
+        return std::sqrt(sum / static_cast&lt;float&gt;(count));
+    }
+}</pre>
+        </div>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/fast_dsp.f1xh (Заголовочный файл FFI для F1ux)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre># Подключение внешней библиотеки fast_dsp
+extern "fast_dsp":
+    fn apply_lowpass_filter(buffer: ptr[f32], count: i32, alpha: f32)
+    fn compute_energy(buffer: ptr[f32], count: i32) -> f32</pre>
+        </div>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/main.f1x (Вызов C++ функций из F1ux)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+import "fast_dsp.f1xh"
+
+fn main():
+    # Создаём 1D-тензор на 1024 отсчёта (буфер уже выровнен по 32 байта)
+    let signal = ml.randn([1024])
+
+    # Передаём прямой указатель signal.data в C++ функцию
+    apply_lowpass_filter(signal.data, 1024, alpha = 0.15)
+    let rms = compute_energy(signal.data, 1024)
+
+    print("Filtered Signal RMS Energy:", rms)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 10.3 -->
+        <h3 class="sub-h">10.3. Конфигурация проекта (<code class="inl">project.f1xproj</code>)</h3>
+        <p class="text">
+            Файл <code class="inl">project.f1xproj</code> в корне проекта управляет процессом компиляции, оптимизациями под процессор, путями к библиотекам и упаковкой ресурсов.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>project.f1xproj (Полная спецификация параметров)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>[project]
+name = "neural_arena_3d"
+version = "1.0.0"
+entry = "src/main.f1x"
+output_dir = "build"
+
+[build]
+# Целевая платформа по умолчанию: linux-x64 | windows-x64 | macos-x64
+target = "linux-x64"
+
+# Уровень оптимизации кода: 0 (без оптимизаций, быстрая сборка) .. 3 (максимальная скорость)
+opt_level = 3
+
+# Целевой набор векторных инструкций: none | sse4 | avx2 | avx512
+simd = "avx2"
+
+# Статическая линковка рантайма (единый автономный бинарник без зависимостей)
+static_runtime = true
+
+[dependencies]
+# Имена внешних библиотек для линковки (без префикса lib и расширения)
+libs = ["fast_dsp", "openblas"]
+
+# Директории поиска .so / .dll / .a файлов
+lib_paths = ["./libs", "/usr/local/lib"]
+
+# Предварительно скомпилированные модули самого F1ux (.f1xlib)
+f1x_libs = ["./vendor/physics_core.f1xlib"]</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 10.4 -->
+        <h3 class="sub-h">10.4. Утилита командной строки (<code class="inl">f1ux</code>) и кросс-компиляция</h3>
+        <p class="text">
+            CLI-драйвер <code class="inl">f1ux</code> объединяет фронтенд, кодогенератор x86-64 и встроенный кросс-линкер (<code class="inl">lld</code> / <code class="inl">zig cc</code>). Это позволяет собирать бинарные файлы под любую десктопную операционную систему прямо с вашей рабочей машины:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>КОМАНДА CLI</th>
+                    <th>ОПИСАНИЕ ДЕЙСТВИЯ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">f1ux new &lt;project_name&gt;</code></td>
+                    <td>Создаёт новую директорию проекта со стандартной структурой (<code class="inl">src/</code>, <code class="inl">libs/</code>, <code class="inl">assets/</code>, <code class="inl">project.f1xproj</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux run</code></td>
+                    <td>Компилирует проект в режиме отладки под текущую ОС и немедленно запускает бинарник.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux build --release</code></td>
+                    <td>Собирает оптимизированный (<code class="inl">-O3</code> + <code class="inl">AVX2</code>) исполняемый файл для платформы из <code class="inl">project.f1xproj</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux build --target windows-x64 --release</code></td>
+                    <td>Кросс-компилирует автономный <code class="inl">.exe</code> файл под Windows 64-bit (даже если вы работаете на Linux).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux build --target linux-x64 --release</code></td>
+                    <td>Кросс-компилирует нативный ELF64 бинарник под Linux x86-64.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux build --target macos-x64 --release</code></td>
+                    <td>Кросс-компилирует Mach-O бинарник под macOS x86-64.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux lib src/math_ext.f1x -o math_ext.f1xlib</code></td>
+                    <td>Компилирует модуль F1ux в переносимый статический архив <code class="inl">.f1xlib</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">f1ux check src/main.f1x</code></td>
+                    <td>Выполняет быструю проверку синтаксиса, типов и размерностей тензоров без генерации кода (используется в <code class="inl">f1ux-nano</code> и <code class="inl">F1ux Studio</code>).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 10.5 -->
+        <h3 class="sub-h">10.5. Эталонный финальный проект: 3D-агент с нейросетью, UI и физикой</h3>
+        <p class="text">
+            Ниже представлен полный, канонический пример программы на <strong>F1ux</strong>, объединяющий все ключевые возможности языка из глав 01–10: структуры <code class="inl">struct</code>, указатели, тензоры <code class="inl">tensor</code> с <code class="inl">AVX2</code> матричным умножением <code class="inl">@</code>, игровую математику <code class="inl">math</code>, 3D-камеру, 2D HUD, интерактивный UI с настройкой параметров в реальном времени и управление с клавиатуры.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>src/main.f1x // COMPLETE REFERENCE APPLICATION</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import ml
+import math
+import input
+import mem
+
+const BOT_COUNT: i32 = 16
+
+struct NeuralBot:
+    pos: vec3
+    vel: vec3
+    w1: tensor[f32, 4, 16]
+    w2: tensor[f32, 16, 2]
+    fitness: f32
+
+# Прямой проход нейросети бота: вход [1, 4] -> скрытый слой [1, 16] -> управление [1, 2]
+fn bot_decide(bot: ptr[NeuralBot], target: vec3) -> vec2:
+    let obs = ml.zeros([1, 4])
+    obs[0, 0] = (target.x - bot.pos.x) * 0.1
+    obs[0, 1] = (target.z - bot.pos.z) * 0.1
+    obs[0, 2] = bot.vel.x * 0.1
+    obs[0, 3] = bot.vel.z * 0.1
+
+    let hidden = ml.relu(obs @ bot.w1)
+    let out = ml.tanh(hidden @ bot.w2)
+
+    return vec2(out[0, 0], out[0, 1])
+
+fn reset_bot(bot: ptr[NeuralBot], idx: i32):
+    let angle = (idx as f32) * (360.0 / (BOT_COUNT as f32))
+    let rad = math.radians(angle)
+    bot.pos = vec3(math.cos(rad) * 8.0, 0.5, math.sin(rad) * 8.0)
+    bot.vel = vec3(0.0)
+    bot.w1 = ml.randn([4, 16], std = 0.6)
+    bot.w2 = ml.randn([16, 2], std = 0.6)
+    bot.fitness = 0.0
+
+fn main():
+    let win = gfx.Window("F1UX // NEURAL SWARM 3D", width = 1280, height = 720, vsync = true)
+    let cam = gfx.Camera3D(fov = 70.0, near = 0.1, far = 500.0)
+
+    # Строгий квадратный стиль интерфейса
+    win.set_style(gfx.Style(
+        bg_color = gfx.rgb(10, 10, 12),
+        border_color = gfx.rgb(40, 40, 45),
+        accent_color = gfx.rgb(255, 85, 0),
+        text_color = gfx.Color.White,
+        border_radius = 0.0,
+        padding = 12.0
+    ))
+
+    # Выделяем массив структур ботов в линейной арене
+    let arena = mem.Arena(4 * 1024 * 1024)
+    let bots = arena.alloc[NeuralBot](BOT_COUNT)
+
+    for i in 0..BOT_COUNT:
+        reset_bot(&bots[i], i)
+
+    let target = vec3(0.0, 0.5, 0.0)
+    let move_speed: f32 = 6.0
+    let cam_angle: f32 = 0.0
+    let paused = false
+
+    while win.is_open():
+        let dt = win.delta_time()
+
+        # Перемещение цели клавишами WASD
+        if input.key_down(Key.W): target.z -= 6.0 * dt
+        if input.key_down(Key.S): target.z += 6.0 * dt
+        if input.key_down(Key.A): target.x -= 6.0 * dt
+        if input.key_down(Key.D): target.x += 6.0 * dt
+
+        # Мутация весов по нажатию R
+        if input.key_pressed(Key.R):
+            for i in 0..BOT_COUNT:
+                reset_bot(&bots[i], i)
+
+        # Шаг симуляции и нейросетевого управления
+        if not paused:
+            cam_angle += 12.0 * dt
+            for i in 0..BOT_COUNT:
+                let b = &bots[i]
+                let action = bot_decide(b, target)
+                b.vel.x = math.lerp(b.vel.x, action.x * move_speed, 5.0 * dt)
+                b.vel.z = math.lerp(b.vel.z, action.y * move_speed, 5.0 * dt)
+                b.pos += b.vel * dt
+
+                let dist = math.distance(b.pos, target)
+                b.fitness = 1.0 / (1.0 + dist)
+
+        # Орбитальная 3D-камера
+        let cam_rad = math.radians(cam_angle)
+        let eye = vec3(math.cos(cam_rad) * 18.0, 12.0, math.sin(cam_rad) * 18.0)
+        cam.look_at(eye, target = vec3(0.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0))
+
+        # --- Рендеринг 3D-сцены ---
+        win.clear(gfx.rgb(5, 5, 6))
+        win.begin_3d(cam)
+        win.draw_grid(slices = 24, spacing = 1.0, color = gfx.rgb(30, 32, 38))
+
+        # Отрисовка цели
+        win.draw_cube(pos = target, size = vec3(1.2), color = gfx.Color.Orange)
+
+        # Отрисовка всех 16 нейро-ботов
+        for i in 0..BOT_COUNT:
+            let b = &bots[i]
+            let col = gfx.Color.Cyan if b.fitness > 0.5 else gfx.Color.White
+            win.draw_cube(pos = b.pos, size = vec3(0.85), color = col)
+
+        win.end_3d()
+
+        # --- Панель управления UI ---
+        win.begin_panel("SWARM CONTROL", x = 20.0, y = 20.0, w = 260.0, h = 185.0)
+        win.text("FPS: " + str(win.fps()) + " | AGENTS: " + str(BOT_COUNT))
+        win.slider("MAX SPEED", &move_speed, min = 1.0, max = 20.0)
+        win.checkbox("PAUSE SIMULATION", &paused)
+        if win.button("MUTATE ALL [R]", w = 236.0, h = 32.0):
+            for i in 0..BOT_COUNT:
+                reset_bot(&bots[i], i)
+        win.end_panel()
+
+        win.present()
+
+    arena.destroy()</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

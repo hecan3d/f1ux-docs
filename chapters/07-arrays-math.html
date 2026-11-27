@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [07] // Массивы, срезы и игровая математика</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [07] МАССИВЫ, СРЕЗЫ И ИГРОВАЯ МАТЕМАТИКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [07] // ARRAYS, SLICES, VECTORS &amp; MATRICES</div>
+            <h2>Массивы, срезы и игровая математика (<code class="inl">math</code>)</h2>
+        </div>
+
+        <p class="text">
+            Для высокопроизводительной обработки данных в реальном времени <strong>F1ux</strong> разделяет линейные коллекции на два чётких примитива: фиксированные в памяти <strong>статические массивы</strong> (<code class="inl">arr[T, N]</code>) и лёгкие <strong>неразрушающие представления</strong> — срезы (<code class="inl">slice[T]</code>).
+        </p>
+        <p class="text">
+            Поверх базовых типов в ядро языка встроены векторные и матричные примитивы (<code class="inl">vec2</code>, <code class="inl">vec3</code>, <code class="inl">vec4</code>, <code class="inl">mat4</code>), которые компилируются напрямую в SIMD-регистры <code class="inl">XMM</code> процессора <code class="inl">x86-64</code>.
+        </p>
+
+        <!-- РАЗДЕЛ 7.1 -->
+        <h3 class="sub-h">7.1. Статические массивы (<code class="inl">arr[T, N]</code>)</h3>
+        <p class="text">
+            Статический массив <code class="inl">arr[T, N]</code> хранит ровно <code class="inl">N</code> элементов типа <code class="inl">T</code> подряд в памяти без заголовков и метаданных. Размер <code class="inl">N</code> обязан быть константой этапа компиляции.
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>РАЗМЕЩЕНИЕ В ПАМЯТИ:</strong> Локальные массивы размещаются в стеке (или внутри <code class="inl">struct</code>). Общий размер в байтах равен <code class="inl">sizeof[T]() * N</code>.
+            </li>
+            <li>
+                <strong>КОНТРОЛЬ ГРАНИЦ (BOUNDS CHECKING):</strong> В режиме сборки <code class="inl">Debug</code> компилятор проверяет условие <code class="inl">0 &lt;= i &lt; N</code> при каждом обращении по индексу. В режиме <code class="inl">--release</code> проверки отключаются для достижения максимальной скорости.
+            </li>
+            <li>
+                <strong>ПЕРЕДАЧА В ФУНКЦИИ:</strong> Чтобы избежать копирования большого массива при передаче в функцию, конвертируйте его в срез <code class="inl">slice[T]</code> или передавайте указатель <code class="inl">&amp;my_arr[0]</code>.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>static_arrays.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>const KERNEL_SIZE: i32 = 5
+
+fn main():
+    # Явная инициализация всех элементов
+    let weights: arr[f32, 5] = [0.1, 0.2, 0.4, 0.2, 0.1]
+
+    # Заполнение всего массива из 256 элементов одним значением
+    let histogram = [0_i32; 256]
+
+    # Константная длина известна в compile-time
+    let count: i32 = weights.len        # 5
+
+    let sum: f32 = 0.0
+    for i in 0..weights.len:
+        sum += weights[i]
+
+    histogram[128] += 1
+    print("Kernel sum:", sum, "Center bin:", histogram[128])</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 7.2 -->
+        <h3 class="sub-h">7.2. Динамические срезы (<code class="inl">slice[T]</code>)</h3>
+        <p class="text">
+            Срез <code class="inl">slice[T]</code> — это аналог <code class="inl">std::span&lt;T&gt;</code> из C++20 или срезов в Go/Zig. Сам срез не владеет памятью — это 16-байтная структура (<code class="inl">{ ptr: ptr[T], len: i64 }</code>), описывающая непрерывный участок уже существующего буфера (массива, арены или кучи).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАЦИЯ / ПОЛЕ</th>
+                    <th>ТИП</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">s.ptr</code></td>
+                    <td><code class="inl">ptr[T]</code></td>
+                    <td>Прямой указатель на первый элемент среза (для передачи в C FFI).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">s.len</code></td>
+                    <td><code class="inl">i64</code></td>
+                    <td>Количество элементов в срезе.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">arr[start..end]</code></td>
+                    <td><code class="inl">slice[T]</code></td>
+                    <td>Создание подсреза без копирования данных за <code class="inl">O(1)</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">slice.from_raw(p, n)</code></td>
+                    <td><code class="inl">slice[T]</code></td>
+                    <td>Конструирование среза из сырого указателя <code class="inl">ptr[T]</code> и длины <code class="inl">n</code> (например, из <code class="inl">mem.Arena</code>).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>slices_view.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+# Функция принимает срез — она одинаково работает и со статическим arr, и с памятью из Arena
+fn normalize_buffer(samples: slice[f32], scale: f32):
+    for i in 0..samples.len:
+        samples[i] *= scale
+
+fn main():
+    # 1. Срез поверх статического массива в стеке
+    let static_data: arr[f32, 6] = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
+    let full_view: slice[f32] = static_data[0..6]
+    let sub_view = static_data[2..5]        # элементы [30.0, 40.0, 50.0], len = 3
+
+    normalize_buffer(sub_view, 0.1)
+    print("Modified static_data[2]:", static_data[2])      # 3.0
+
+    # 2. Срез поверх динамического буфера из линейной арены
+    let arena = mem.Arena(1024 * 64)
+    let raw_ptr = arena.alloc[f32](1000)
+    raw_ptr[0] = 50.0
+
+    let arena_slice = slice.from_raw(raw_ptr, 1000)
+    normalize_buffer(arena_slice, 2.0)
+    print("Arena sample[0]:", arena_slice[0])              # 100.0
+
+    arena.destroy()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 7.3 -->
+        <h3 class="sub-h">7.3. Векторные типы (<code class="inl">vec2</code>, <code class="inl">vec3</code>, <code class="inl">vec4</code>) и свиззлинг</h3>
+        <p class="text">
+            Векторные типы в F1ux построены поверх 32-битных чисел <code class="inl">f32</code> и передаются по значению в SSE/AVX регистрах. Все арифметические операторы (<code class="inl">+</code>, <code class="inl">-</code>, <code class="inl">*</code>, <code class="inl">/</code>) выполняются поэлементно за одну SIMD-инструкцию.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ТИП</th>
+                    <th>РАЗМЕР</th>
+                    <th>КОМПОНЕНТЫ (ПОЗИЦИЯ / ЦВЕТ)</th>
+                    <th>КОНСТРУКТОРЫ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">vec2</code></td>
+                    <td>8 байт</td>
+                    <td><code class="inl">.x, .y</code></td>
+                    <td><code class="inl">vec2(x, y)</code>, <code class="inl">vec2(scalar)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">vec3</code></td>
+                    <td>12 байт</td>
+                    <td><code class="inl">.x, .y, .z</code> или <code class="inl">.r, .g, .b</code></td>
+                    <td><code class="inl">vec3(x, y, z)</code>, <code class="inl">vec3(v2, z)</code>, <code class="inl">vec3(scalar)</code></td>
+                </tr>
+                <tr>
+                    <td><code class="inl">vec4</code></td>
+                    <td>16 байт</td>
+                    <td><code class="inl">.x, .y, .z, .w</code> или <code class="inl">.r, .g, .b, .a</code></td>
+                    <td><code class="inl">vec4(x, y, z, w)</code>, <code class="inl">vec4(v3, w)</code>, <code class="inl">vec4(scalar)</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ul class="tech-list">
+            <li>
+                <strong>СВИЗЗЛИНГ (SWIZZLING):</strong> Как в GLSL/HLSL, вы можете конструировать новые векторы, комбинируя компоненты в произвольном порядке: <code class="inl">pos.xz</code> (возвращает <code class="inl">vec2</code>), <code class="inl">color.bgr</code> (возвращает <code class="inl">vec3</code>) или <code class="inl">v.xxxy</code> (возвращает <code class="inl">vec4</code>).
+            </li>
+            <li>
+                <strong>ИНДЕКСАЦИЯ ПО НОМЕРУ:</strong> К компонентам вектора также можно обращаться по индексу <code class="inl">v[0]</code>, <code class="inl">v[1]</code>, <code class="inl">v[2]</code>.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>vectors_swizzling.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let pos = vec3(12.0, 4.5, -8.0)
+    let offset = vec3(2.0)                  # vec3(2.0, 2.0, 2.0)
+
+    # Поэлементная арифметика
+    let next_pos = (pos + offset) * 0.5
+
+    # Свиззлинг: проекция 3D-координат на горизонтальную плоскость XZ
+    let flat_coords: vec2 = next_pos.xz
+
+    # Расширение vec3 до однородных координат vec4 (w = 1.0 для точки)
+    let homogeneous = vec4(next_pos, 1.0)
+
+    # Работа с цветом через алиасы .r .g .b .a
+    let tint = vec4(1.0, 0.33, 0.0, 1.0)
+    let swapped_rgb: vec3 = tint.bgr
+
+    print("Flat XZ:", flat_coords.x, flat_coords.y, "W:", homogeneous.w)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 7.4 -->
+        <h3 class="sub-h">7.4. Матрицы трансформации (<code class="inl">mat4</code>)</h3>
+        <p class="text">
+            Тип <code class="inl">mat4</code> представляет собой матрицу <code class="inl">4×4</code> из чисел <code class="inl">f32</code> (64 байта, выравнена по 16 байт). Матрицы хранятся в памяти по столбцам (<strong>Column-Major</strong>), что обеспечивает нулевую стоимость передачи в графические API (OpenGL, Vulkan, Metal, DirectX).
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>matrices_transform.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+fn main():
+    # Единичная матрица (Identity)
+    let model = mat4.identity()
+
+    # Построение матриц трансформации (перевод, вращение, масштаб)
+    let t = math.translate(vec3(10.0, 0.0, -5.0))
+    let r = math.rotate_y(math.radians(45.0))
+    let s = math.scale(vec3(2.0, 2.0, 2.0))
+
+    # Композиция трансформаций и умножение на 4D-вектор через оператор '@'
+    let world_mat: mat4 = t @ r @ s
+    let local_point = vec4(1.0, 0.0, 0.0, 1.0)
+    let world_point: vec4 = world_mat @ local_point
+
+    # Матрицы камеры и проекции для 3D-рендеринга
+    let view = math.look_at(
+        eye = vec3(0.0, 5.0, 12.0),
+        target = vec3(0.0, 0.0, 0.0),
+        up = vec3(0.0, 1.0, 0.0)
+    )
+    let proj = math.perspective(fov_rad = math.radians(75.0), aspect = 16.0 / 9.0, near = 0.1, far = 1000.0)
+
+    let mvp: mat4 = proj @ view @ world_mat
+    print("Transformed X:", world_point.x)</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 7.5 -->
+        <h3 class="sub-h">7.5. Полный справочник модуля <code class="inl">math</code></h3>
+        <p class="text">
+            Стандартный модуль <code class="inl">math</code> содержит скалярные, векторные, геометрические и матричные функции, оптимизированные под набор инструкций <code class="inl">SSE4.1 / AVX2</code>:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>КАТЕГОРИЯ</th>
+                    <th>ФУНКЦИЯ И СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Скалярная математика</td>
+                    <td><code class="inl">math.abs(x)</code>, <code class="inl">math.min(a, b)</code>, <code class="inl">math.max(a, b)</code>, <code class="inl">math.clamp(x, lo, hi)</code></td>
+                    <td>Модуль числа, минимум, максимум и ограничение диапазона (работает для <code class="inl">f32</code>, <code class="inl">i32</code> и векторов).</td>
+                </tr>
+                <tr>
+                    <td>Округление и степени</td>
+                    <td><code class="inl">math.sqrt(x)</code>, <code class="inl">math.floor(x)</code>, <code class="inl">math.ceil(x)</code>, <code class="inl">math.round(x)</code></td>
+                    <td>Аппаратный квадратный корень (<code class="inl">SQRTSS</code>) и функции округления.</td>
+                </tr>
+                <tr>
+                    <td>Тригонометрия</td>
+                    <td><code class="inl">math.sin(rad)</code>, <code class="inl">math.cos(rad)</code>, <code class="inl">math.tan(rad)</code>, <code class="inl">math.atan2(y, x)</code></td>
+                    <td>Тригонометрические функции в радианах. Конвертация: <code class="inl">math.radians(deg)</code> и <code class="inl">math.degrees(rad)</code>.</td>
+                </tr>
+                <tr>
+                    <td>Интерполяция</td>
+                    <td><code class="inl">math.lerp(a, b, t)</code>, <code class="inl">math.smoothstep(e0, e1, x)</code></td>
+                    <td>Линейная и кубическая Эрмитова интерполяция (для скаляров и <code class="inl">vec2..vec4</code>).</td>
+                </tr>
+                <tr>
+                    <td>Векторная алгебра</td>
+                    <td><code class="inl">math.length(v)</code>, <code class="inl">math.length_sq(v)</code>, <code class="inl">math.normalize(v)</code></td>
+                    <td>Длина вектора, квадрат длины (без <code class="inl">sqrt</code> для быстрых проверок дистанций) и единичный вектор.</td>
+                </tr>
+                <tr>
+                    <td>Произведения и дистанция</td>
+                    <td><code class="inl">math.dot(a, b)</code>, <code class="inl">math.cross(a, b)</code>, <code class="inl">math.distance(a, b)</code>, <code class="inl">math.reflect(i, n)</code></td>
+                    <td>Скалярное произведение, векторное произведение (для <code class="inl">vec3</code>), расстояние между точками и отражение луча.</td>
+                </tr>
+                <tr>
+                    <td>3D-камера и углы</td>
+                    <td><code class="inl">math.forward_from_yaw_pitch(yaw, pitch) -&gt; vec3</code></td>
+                    <td>Вычисляет нормализованный вектор взгляда из углов поворота камеры (в градусах).</td>
+                </tr>
+                <tr>
+                    <td>Матричные операции</td>
+                    <td><code class="inl">math.inverse(m: mat4)</code>, <code class="inl">math.transpose(m: mat4)</code></td>
+                    <td>Обращение и транспонирование матрицы <code class="inl">4×4</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>ray_sphere_collision.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+# Быстрая аналитическая проверка пересечения луча со сферой (для шутеров и рейкастинга)
+fn intersect_sphere(ray_origin: vec3, ray_dir: vec3, center: vec3, radius: f32) -> f32:
+    let oc = ray_origin - center
+    let b = math.dot(oc, ray_dir)
+    let c = math.dot(oc, oc) - radius * radius
+    let discriminant = b * b - c
+
+    if discriminant < 0.0:
+        return -1.0         # пересечения нет
+
+    return -b - math.sqrt(discriminant)
+
+fn main():
+    let origin = vec3(0.0, 1.5, 10.0)
+    let dir = math.normalize(vec3(0.0, 0.0, -1.0))
+    let target_pos = vec3(0.0, 1.5, 0.0)
+
+    let hit_dist = intersect_sphere(origin, dir, target_pos, radius = 1.2)
+    if hit_dist >= 0.0:
+        let hit_point = origin + dir * hit_dist
+        print("Target hit at distance:", hit_dist, "Z:", hit_point.z)</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

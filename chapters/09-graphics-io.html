@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [09] // Графика, UI, ввод и звук (gfx, input, audio)</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [09] ГРАФИКА, UI, ВВОД И ЗВУК</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.0-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [09] // GPU BATCHING, 3D RENDERING, UI &amp; AUDIO</div>
+            <h2>Графика, UI, ввод и звук (<code class="inl">gfx</code>, <code class="inl">input</code>, <code class="inl">audio</code>)</h2>
+        </div>
+
+        <p class="text">
+            В большинстве системных языков вывод одного треугольника или кнопки на экран требует подключения тяжелых внешних SDK, настройки систем сборки и написания сотен строк шаблонного кода. В <strong>F1ux</strong> высокоскоростной рендерер вшит прямо в статический рантайм (<code class="inl">libruntime</code>) и работает из коробки на <strong>Linux</strong> (OpenGL 3.3 / X11 / Wayland), <strong>Windows</strong> (DirectX 11 / Win32) и <strong>macOS</strong> (Metal / Cocoa).
+        </p>
+
+        <!-- РАЗДЕЛ 9.1 -->
+        <h3 class="sub-h">9.1. Архитектура GPU-батчера и управление окном</h3>
+        <p class="text">
+            Все вызовы отрисовки 2D-примитивов, текста и виджетов интерфейса не отправляются на видеокарту поштучно. Вместо этого рантайм упаковывает вершины в единый линейный буфер в оперативной памяти и отправляет их на GPU минимальным количеством вызовов (<strong>Batch Rendering</strong>) в момент вызова <code class="inl">win.present()</code>. Это обеспечивает стабильные <strong>144+ FPS</strong> даже при отрисовке десятков тысяч элементов.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>МЕТОД ОКНА (<code class="inl">gfx.Window</code>)</th>
+                    <th>ОПИСАНИЕ И ПАРАМЕТРЫ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">gfx.Window(title, width, height, vsync = true, fullscreen = false)</code></td>
+                    <td>Создаёт графическое окно и инициализирует GPU-контекст.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.is_open() -&gt; bool</code></td>
+                    <td>Обрабатывает системную очередь событий ОС и возвращает <code class="inl">false</code> при закрытии окна.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.clear(color: Color)</code></td>
+                    <td>Очищает цветовой буфер и буфер глубины (Z-buffer) перед началом нового кадра.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.present()</code></td>
+                    <td>Отправляет накопленные батчи на GPU и меняет передний и задний буферы кадра (Swap Buffers).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.delta_time() -&gt; f32</code></td>
+                    <td>Возвращает время в секундах, прошедшее с предыдущего кадра (например, <code class="inl">0.0166</code> для 60 FPS).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.fps() -&gt; i32</code></td>
+                    <td>Возвращает текущую сглаженную частоту кадров в секунду.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.width() / win.height() -&gt; i32</code></td>
+                    <td>Возвращает актуальные размеры клиентской области окна в пикселях (с учётом ресайза).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ul class="tech-list">
+            <li>
+                <strong>РАБОТА С ЦВЕТАМИ:</strong> Цвета задаются через <code class="inl">gfx.rgb(r, g, b)</code>, <code class="inl">gfx.rgba(r, g, b, a)</code> (значения <code class="inl">0..255</code>), <code class="inl">gfx.hex(0xFF5500)</code> или встроенные константы <code class="inl">gfx.Color.Black</code>, <code class="inl">White</code>, <code class="inl">Red</code>, <code class="inl">Green</code>, <code class="inl">Blue</code>, <code class="inl">Cyan</code>, <code class="inl">Orange</code>, <code class="inl">Yellow</code>, <code class="inl">Gray</code>.
+            </li>
+            <li>
+                <strong>СИСТЕМА КООРДИНАТ 2D:</strong> Начало координат <code class="inl">(0.0, 0.0)</code> находится в <strong>верхнем левом углу</strong> окна; ось <code class="inl">X</code> направлена вправо, ось <code class="inl">Y</code> — вниз.
+            </li>
+        </ul>
+
+        <!-- РАЗДЕЛ 9.2 -->
+        <h3 class="sub-h">9.2. 2D-примитивы, текст и текстуры</h3>
+        <p class="text">
+            Ниже приведён полный список команд 2D-рендеринга, доступных для отрисовки графиков нейросетей, 2D-игр и игрового HUD:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ ОТРИСОВКИ</th>
+                    <th>НАЗНАЧЕНИЕ И ПАРАМЕТРЫ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">win.draw_rect(x, y, w, h, color, radius = 0.0)</code></td>
+                    <td>Закрашенный прямоугольник. Параметр <code class="inl">radius</code> задаёт скругление углов в пикселях (по умолчанию <code class="inl">0.0</code> — строгий прямоугольник).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_rect_outline(x, y, w, h, thickness, color)</code></td>
+                    <td>Прямоугольная рамка заданной толщины в пикселях.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_circle(x, y, radius, color, segments = 32)</code></td>
+                    <td>Закрашенный круг с центром в <code class="inl">(x, y)</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_line(x1, y1, x2, y2, thickness, color)</code></td>
+                    <td>Отрезок между двумя точками с аппаратным сглаживанием.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_triangle(p1: vec2, p2: vec2, p3: vec2, color)</code></td>
+                    <td>Произвольный закрашенный треугольник по трём вершинам.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.text(str, x, y, size = 16.0, color = Color.White)</code></td>
+                    <td>Отрисовка UTF-8 текста (включая кириллицу) через встроенный атлас шрифтов.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">gfx.load_texture(path: str) -&gt; Texture</code></td>
+                    <td>Загружает изображение (<code class="inl">.png</code>, <code class="inl">.jpg</code>, <code class="inl">.bmp</code>) в видеопамять GPU.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_texture(tex, x, y, w, h, tint = Color.White)</code></td>
+                    <td>Рисует текстуру (спрайт) в заданном прямоугольнике с цветовым оттенком <code class="inl">tint</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 9.3 -->
+        <h3 class="sub-h">9.3. 3D-графика, камера (<code class="inl">Camera3D</code>) и меши <code class="inl">.obj</code></h3>
+        <p class="text">
+            Для 3D-игр и визуализации трёхмерных сцен используется блок <code class="inl">win.begin_3d(cam) ... win.end_3d()</code>. Внутри этого блока включается тест глубины (Z-buffer), отсечение невидимых граней (Backface Culling) и базовое направленное освещение (Directional Light + Ambient).
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>ПРАВОСТОРОННЯЯ СИСТЕМА КООРДИНАТ 3D:</strong> Ось <code class="inl">+X</code> направлена вправо, <code class="inl">+Y</code> — вверх, <code class="inl">-Z</code> — вперёд (вглубь экрана, стандарт OpenGL/Vulkan).
+            </li>
+            <li>
+                <strong>УПРАВЛЕНИЕ КАМЕРОЙ (<code class="inl">gfx.Camera3D</code>):</strong> Поддерживает два режима позиционирования — свободный полёт от первого лица через углы Эйлера <code class="inl">cam.update(pos, yaw, pitch)</code> и наведение на цель <code class="inl">cam.look_at(eye, target, up)</code>.
+            </li>
+            <li>
+                <strong>ЗАГРУЗКА МОДЕЛЕЙ (<code class="inl">.obj</code>):</strong> Функция <code class="inl">gfx.load_mesh("model.obj")</code> парсит геометрию, нормали и UV-координаты Wavefront OBJ и загружает их в статический вершинный буфер (VBO) видеокарты.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>render_3d_scene.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+
+fn main():
+    let win = gfx.Window("F1UX 3D ENGINE", 1280, 720, vsync = true)
+    let cam = gfx.Camera3D(fov = 75.0, near = 0.1, far = 1000.0)
+
+    # Загружаем 3D-модель и текстуру с диска
+    let terrain = gfx.load_mesh("assets/arena.obj")
+    let crate_tex = gfx.load_texture("assets/crate.png")
+
+    # Настраиваем направление солнца в 3D-сцене
+    win.set_sun_light(dir = vec3(-0.5, -1.0, -0.3), color = gfx.Color.White, intensity = 1.2)
+
+    let angle: f32 = 0.0
+
+    while win.is_open():
+        let dt = win.delta_time()
+        angle += 45.0 * dt
+
+        win.clear(gfx.rgb(12, 15, 22))
+        cam.look_at(eye = vec3(0.0, 6.0, 12.0), target = vec3(0.0, 1.0, 0.0), up = vec3(0.0, 1.0, 0.0))
+
+        # --- Начало 3D-прохода ---
+        win.begin_3d(cam)
+        win.draw_mesh(terrain, pos = vec3(0.0, 0.0, 0.0), rot = vec3(0.0), scale = vec3(1.0))
+        win.draw_cube(pos = vec3(0.0, 1.5, 0.0), size = vec3(2.0), rot = vec3(0.0, angle, 0.0), color = gfx.Color.Orange)
+        win.draw_grid(slices = 20, spacing = 1.0, color = gfx.rgb(50, 55, 65))
+        win.end_3d()
+        # --- Конец 3D-прохода (дальше можно рисовать 2D HUD) ---
+
+        win.text("3D SCENE // FPS: " + str(win.fps()), x = 16.0, y = 16.0, size = 18.0)
+        win.present()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 9.4 -->
+        <h3 class="sub-h">9.4. Встроенный Immediate Mode UI и стили (<code class="inl">gfx.Style</code>)</h3>
+        <p class="text">
+            Вместо создания деревьев виджетов, коллбэков и XML/HTML-разметки в F1ux реализован <strong>Immediate Mode UI</strong> (по принципу Dear ImGui). Вы вызываете функции виджетов прямо внутри цикла отрисовки — они сами обрабатывают наведение мыши, клики, перетаскивание ползунков и возвращают результат немедленно.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ВИДЖЕТ / КОМАНДА UI</th>
+                    <th>ВОЗВРАЩАЕТ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">win.set_style(style: gfx.Style)</code></td>
+                    <td><code class="inl">void</code></td>
+                    <td>Применяет тему оформления (цвета фона, акцентов, границ, шрифта, скругления и отступы).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.begin_panel(title, x, y, w, h)</code></td>
+                    <td><code class="inl">void</code></td>
+                    <td>Открывает контейнер панели с заголовком и автоматической вертикальной раскладкой элементов. Завершается вызовом <code class="inl">win.end_panel()</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.button(label, w = 0.0, h = 32.0)</code></td>
+                    <td><code class="inl">bool</code></td>
+                    <td>Рисует кнопку. Возвращает <code class="inl">true</code> ровно в тот кадр, когда пользователь нажал на неё.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.slider(label, val: ptr[f32], min, max)</code></td>
+                    <td><code class="inl">bool</code></td>
+                    <td>Горизонтальный ползунок, напрямую изменяющий переменную по указателю <code class="inl">&amp;val</code>. Возвращает <code class="inl">true</code> при изменении.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.checkbox(label, state: ptr[bool])</code></td>
+                    <td><code class="inl">bool</code></td>
+                    <td>Переключатель логического флага по указателю <code class="inl">&amp;state</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.progress_bar(fraction: f32, w, h)</code></td>
+                    <td><code class="inl">void</code></td>
+                    <td>Индикатор прогресса (<code class="inl">0.0 .. 1.0</code>) для отображения эпох обучения нейросети или здоровья игрока.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>immediate_ui_style.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+
+fn main():
+    let win = gfx.Window("F1UX UI LAB", 1024, 640)
+
+    # Строгий квадратный стиль (border_radius = 0.0)
+    let industrial_style = gfx.Style(
+        bg_color = gfx.rgb(12, 12, 14),
+        border_color = gfx.rgb(45, 45, 50),
+        accent_color = gfx.rgb(255, 85, 0),
+        text_color = gfx.Color.White,
+        border_radius = 0.0,
+        border_width = 1.0,
+        padding = 12.0,
+        item_spacing = 8.0
+    )
+    win.set_style(industrial_style)
+
+    let learning_rate: f32 = 0.01
+    let show_wireframe = false
+    let progress: f32 = 0.65
+
+    while win.is_open():
+        win.clear(gfx.rgb(5, 5, 5))
+
+        win.begin_panel("HYPERPARAMETERS", x = 24.0, y = 24.0, w = 280.0, h = 230.0)
+        win.text("Training Progress:")
+        win.progress_bar(progress, w = 256.0, h = 14.0)
+        
+        win.slider("Learning Rate", &learning_rate, min = 0.0001, max = 0.1)
+        win.checkbox("Wireframe Mode", &show_wireframe)
+
+        if win.button("RESET WEIGHTS", w = 256.0, h = 34.0):
+            learning_rate = 0.01
+            progress = 0.0
+        win.end_panel()
+
+        win.present()</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 9.5 -->
+        <h3 class="sub-h">9.5. Ввод с клавиатуры/мыши (<code class="inl">input</code>) и звук (<code class="inl">audio</code>)</h3>
+        <p class="text">
+            Модуль <code class="inl">input</code> обновляется автоматически в начале каждого кадра внутри <code class="inl">win.is_open()</code> и позволяет отслеживать как непрерывное удержание клавиш, так и одиночные нажатия. Модуль <code class="inl">audio</code> построен поверх кроссплатформенного движка <code class="inl">miniaudio</code> и поддерживает воспроизведение <code class="inl">.wav</code>, <code class="inl">.ogg</code> и <code class="inl">.mp3</code> без задержек.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>МОДУЛЬ</th>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">input</code></td>
+                    <td><code class="inl">input.key_down(key: Key) -&gt; bool</code></td>
+                    <td>Возвращает <code class="inl">true</code>, пока клавиша удерживается (<code class="inl">Key.W</code>, <code class="inl">Key.A</code>, <code class="inl">Key.Space</code>, <code class="inl">Key.Shift</code>, <code class="inl">Key.Escape</code>, <code class="inl">Key.F1..F12</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input</code></td>
+                    <td><code class="inl">input.key_pressed(key: Key) -&gt; bool</code></td>
+                    <td>Возвращает <code class="inl">true</code> только один раз в момент нажатия клавиши.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input</code></td>
+                    <td><code class="inl">input.mouse_pos() -&gt; vec2</code></td>
+                    <td>Текущие координаты курсора в пикселях относительно окна.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input</code></td>
+                    <td><code class="inl">input.mouse_delta() -&gt; vec2</code></td>
+                    <td>Смещение мыши в пикселях за последний кадр (работает даже при захваченном курсоре).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input</code></td>
+                    <td><code class="inl">input.mouse_down(btn: Mouse) / mouse_pressed(btn)</code></td>
+                    <td>Проверка кнопок мыши (<code class="inl">Mouse.Left</code>, <code class="inl">Mouse.Right</code>, <code class="inl">Mouse.Middle</code>) и колеса <code class="inl">input.mouse_wheel() -&gt; f32</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">gfx</code></td>
+                    <td><code class="inl">win.lock_cursor(locked: bool)</code></td>
+                    <td>Скрывает системный курсор и блокирует его в центре окна (для 3D-камеры от первого лица).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">audio</code></td>
+                    <td><code class="inl">audio.load(path: str) -&gt; Sound</code></td>
+                    <td>Декодирует аудиофайл в память.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">audio</code></td>
+                    <td><code class="inl">audio.play(snd: Sound, volume = 1.0, pitch = 1.0, loop = false)</code></td>
+                    <td>Воспроизводит звук в отдельном микшерном потоке (поддерживает одновременное наложение выстрелов/шагов).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 9.6 -->
+        <h3 class="sub-h">9.6. Полный пример: 3D-контроллер от первого лица (FPS) с прицелом и звуком</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>fps_controller.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import input
+import math
+import audio
+
+struct Player:
+    pos: vec3
+    yaw: f32
+    pitch: f32
+    speed: f32
+
+fn main():
+    let win = gfx.Window("F1UX // FPS CONTROLLER", 1280, 720, vsync = true)
+    win.lock_cursor(true)
+
+    let cam = gfx.Camera3D(fov = 80.0, near = 0.1, far = 500.0)
+    let shoot_sfx = audio.load("assets/laser.wav")
+
+    let p = Player(pos = vec3(0.0, 1.8, 8.0), yaw = -90.0, pitch = 0.0, speed = 7.5)
+    let cursor_locked = true
+
+    while win.is_open():
+        let dt = win.delta_time()
+
+        # Переключение захвата мыши по клавише Tab
+        if input.key_pressed(Key.Tab):
+            cursor_locked = not cursor_locked
+            win.lock_cursor(cursor_locked)
+
+        # Поворот камеры мышью
+        if cursor_locked:
+            let md = input.mouse_delta()
+            p.yaw += md.x * 0.12
+            p.pitch = math.clamp(p.pitch - md.y * 0.12, -89.0, 89.0)
+
+        # Векторы движения в горизонтальной плоскости
+        let forward = math.forward_from_yaw_pitch(p.yaw, 0.0)
+        let right = math.normalize(math.cross(forward, vec3(0.0, 1.0, 0.0)))
+
+        if input.key_down(Key.W): p.pos += forward * p.speed * dt
+        if input.key_down(Key.S): p.pos -= forward * p.speed * dt
+        if input.key_down(Key.D): p.pos += right * p.speed * dt
+        if input.key_down(Key.A): p.pos -= right * p.speed * dt
+
+        # Выстрел по левой кнопке мыши
+        if input.mouse_pressed(Mouse.Left) and cursor_locked:
+            audio.play(shoot_sfx, volume = 0.8)
+
+        # Рендеринг 3D-мира
+        win.clear(gfx.rgb(8, 10, 14))
+        cam.update(p.pos, p.yaw, p.pitch)
+
+        win.begin_3d(cam)
+        win.draw_grid(slices = 30, spacing = 1.0, color = gfx.rgb(35, 40, 48))
+        win.draw_cube(pos = vec3(0.0, 1.0, 0.0), size = vec3(2.0), color = gfx.Color.Orange)
+        win.draw_cube(pos = vec3(5.0, 1.5, -4.0), size = vec3(1.5, 3.0, 1.5), color = gfx.Color.Cyan)
+        win.end_3d()
+
+        # 2D-прицел в центре экрана и телеметрия
+        let cx = (win.width() as f32) * 0.5
+        let cy = (win.height() as f32) * 0.5
+        win.draw_line(cx - 8.0, cy, cx + 8.0, cy, thickness = 2.0, color = gfx.Color.White)
+        win.draw_line(cx, cy - 8.0, cx, cy + 8.0, thickness = 2.0, color = gfx.Color.White)
+        win.text("FPS: " + str(win.fps()) + " | [TAB] Toggle Cursor", x = 16.0, y = 16.0)
+
+        win.present()</pre>
+        </div>
+
+        <!-- Навигация PREV / INDEX / NEXT -->
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>
