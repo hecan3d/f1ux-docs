@@ -114,8 +114,8 @@ const F1UX_CHAPTERS = [
     {
         num: '17',
         file: '17-beginners.html',
-        title: 'Для новичков: синтаксис и основы',
-        desc: 'Подробный старт: анатомия первой программы, что за что отвечает, частые ошибки новичков, шпаргалка основных методов и чеклист разработки.',
+        title: 'Быстрый старт: синтаксис и основы',
+        desc: 'Короткий старт: установка, анатомия программы, & и ptr[T], циклы, частые ошибки, шпаргалка основных методов и чеклист разработки.',
         snippet: 'let ar = mem.arena_create(4096)\ndefer ar.destroy()'
     }
 ];
@@ -150,7 +150,7 @@ const F1UX_SEARCH_INDEX = [
 
     { key: 'gfx.Window win.draw_rect win.text win.present input.key_down input.mouse_pos audio.play', file: '09-graphics-io.html', title: 'gfx.Window / input.* / audio.*', sub: '2D/3D GPU-батчинг, Immediate UI, клавиатура, мышь и звук' },
     { key: 'cookbook 2d game mini pip ml chat', file: '16-cookbooks.html', title: 'Мини-проекты за 5 минут (Cookbooks)', sub: '2D-игра, мини-pip (net+sha256+archive) и ML-чат' },
-    { key: 'новичок beginner синтаксис основы шпаргалка чеклист fn let const', file: '17-beginners.html', title: 'Для новичков: синтаксис, основы и шпаргалка', sub: 'Первая программа, что за что отвечает, частые ошибки и чеклист' }
+    { key: 'быстрый старт новичок beginner синтаксис основы шпаргалка чеклист fn let const ptr reset', file: '17-beginners.html', title: 'Быстрый старт: синтаксис, основы и шпаргалка', sub: 'Установка, первая программа, &/ptr[T], частые ошибки и чеклист' }
 ];
 
 function escapeHtml(str) {

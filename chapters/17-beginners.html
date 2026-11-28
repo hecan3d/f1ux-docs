@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>F1UX [17] // Для новичков: синтаксис и основы</title>
+    <title>F1UX [17] // Быстрый старт: синтаксис и основы</title>
     <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -12,19 +12,25 @@
 
 <main>
     <div class="top-bar">
-        <div>PATH: <span class="hl">F1UX / [17] ДЛЯ НОВИЧКОВ</span></div>
+        <div>PATH: <span class="hl">F1UX / [17] БЫСТРЫЙ СТАРТ</span></div>
         <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
     </div>
 
     <div class="content-wrap">
         <div class="ch-header">
-            <div class="ch-num">CHAPTER [17] // BEGINNER'S GUIDE &amp; CHEATSHEET</div>
-            <h2>Для новичков: синтаксис, основы и частые ошибки</h2>
+            <div class="ch-num">CHAPTER [17] // QUICK START &amp; CHEATSHEET</div>
+            <h2>Быстрый старт: синтаксис, основы и частые ошибки</h2>
         </div>
 
         <p class="text">
-            Если вы только начинаете писать на <strong>F1ux</strong>, здесь собрано всё самое важное на одной странице: как устроена программа, что за что отвечает, какие методы нужны в 90% задач и на какие грабли лучше не наступать.
+            Короткий путеводитель для тех, кто уже знаком с базовым программированием (например, на Python или C++) и хочет быстро войти в <strong>F1ux</strong>: где взять компилятор, как устроена программа, какие методы нужны в 90% задач и на какие грабли лучше не наступать.
         </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong>УСТАНОВКА И ПЛАТФОРМЫ:</strong> Компилятор <code class="inl">f1ux</code> собирает нативные бинарники под <strong>Windows x64</strong>, <strong>Linux x64</strong> и <strong>macOS x64</strong>. Скачайте или соберите бинарник <code class="inl">f1ux</code> и проверьте его работу командой <code class="inl">f1ux check file.f1x</code> или <code class="inl">f1ux run file.f1x</code>. Подробнее о проекте и сборке — в <a class="doc-link" href="01-intro.html">Главе 01</a> и <a class="doc-link" href="10-ffi-build.html">Главе 10</a>.
+            </li>
+        </ul>
 
         <!-- 17.1 -->
         <h3 class="sub-h">17.1. Анатомия первой программы</h3>
@@ -163,24 +169,28 @@ fn main() -> i32:
                 <tr>
                     <td><code class="inl">struct</code></td>
                     <td>Свой составной тип (набор полей)</td>
-                    <td><code class="inl">Player(x = 0.0, hp = 100)</code></td>
+                    <td><code class="inl">Hero(hp = 100, speed = 5.0)</code></td>
                 </tr>
             </tbody>
         </table>
 
         <!-- 17.4 -->
-        <h3 class="sub-h">17.4. Условия, циклы и структуры</h3>
+        <h3 class="sub-h">17.4. Ветвления, циклы, <code class="inl">match</code> и указатели (<code class="inl">&amp;</code>, <code class="inl">ptr[T]</code>)</h3>
         <p class="text">
-            Обратите внимание на диапазоны в цикле <code class="inl">for</code>: запись <code class="inl">0..5</code> перебирает числа <code class="inl">0, 1, 2, 3, 4</code> (5 не включается), а <code class="inl">0..=5</code> включает <code class="inl">5</code>.
+            Для условий используйте <code class="inl">if / elif / else</code> или <code class="inl">match</code> (для <code class="inl">enum</code>). Для циклов — <code class="inl">for</code> по диапазону (<code class="inl">0..5</code> не включает 5, а <code class="inl">0..=5</code> включает) и <code class="inl">while</code>.
         </p>
         <p class="text">
-            В F1ux нет классов и методов внутри структур (кроме встроенных типов вроде <code class="inl">win</code> или <code class="inl">ar</code>): данные хранятся в <code class="inl">struct</code>, а действия над ними пишутся в обычных функциях <code class="inl">fn</code>.
+            Когда нужно изменить структуру внутри функции, передавайте её по указателю: <code class="inl">&amp;x</code> даёт адрес переменной в памяти, а <code class="inl">ptr[T]</code> позволяет функции менять оригинал, а не его копию.
         </p>
 
         <div class="code-box">
             <div class="code-bar"><span>basics_loops_structs.f1x <span class="run-tag">// f1ux run basics_loops_structs.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import mem
 import strings
+
+enum Mode:
+    Idle
+    Combat(power: i32)
 
 struct Hero:
     hp: i32 = 100
@@ -190,6 +200,10 @@ fn damage(h: ptr[Hero], amount: i32):
     h.hp -= amount          # обращение к полю через точку даже для ptr[Hero]
     if h.hp &lt; 0:
         h.hp = 0
+    elif h.hp == 0:
+        print("Hero defeated")
+    else:
+        print("Remaining HP:", h.hp)
 
 fn main() -> i32:
     # Арена памяти + defer: память гарантированно освободится при выходе из main
@@ -197,12 +211,20 @@ fn main() -> i32:
     defer ar.destroy()
 
     let player = Hero(hp = 80)
-    for hit in 1..=3:
-        damage(&amp;player, 15)
-        print("Hit", hit, "-> HP:", player.hp)
+    let mode = Mode.Combat(15)
+    match mode:
+        Idle:
+            print("Resting")
+        Combat(pwr):
+            for hit in 1..=2:
+                damage(&amp;player, pwr)
+
+    let ticks: i32 = 0
+    while ticks &lt; 3:
+        ticks += 1
 
     let tags = strings.split("warrior,mage,archer", ",", ar)
-    print("Classes count:", tags.len)
+    print("Ticks:", ticks, "| Classes count:", tags.len)
     return 0</pre>
         </div>
 
@@ -268,17 +290,17 @@ fn main() -> i32:
                 <strong>3. В ИГРАХ ИСПОЛЬЗУЙТЕ <code class="inl">win.delta_time()</code>:</strong> Умножайте скорость движения на <code class="inl">dt = win.delta_time()</code>, чтобы объект двигался с одинаковой скоростью и на 60 FPS, и на 144 FPS.
             </li>
             <li>
-                <strong>4. СЛЕДИТЕ ЗА ТИПАМИ ПРИ ДЕЛЕНИИ:</strong> Деление целых <code class="inl">5 / 2</code> даёт целое <code class="inl">2</code>. Если нужен дробный результат, приведите хотя бы один операнд: <code class="inl">(5 as f32) / 2.0</code>.
+                <strong>4. ЦЕЛОЧИСЛЕННОЕ ДЕЛЕНИЕ, ДЕЛЕНИЕ НА 0 И ПЕРЕПОЛНЕНИЕ:</strong> Деление целых <code class="inl">5 / 2</code> даёт <code class="inl">2</code> (для дробного результата приведите тип: <code class="inl">(5 as f32) / 2.0</code>). Переполнение <code class="inl">i32</code>/<code class="inl">i64</code> в x86-64 оборачивается по модулю без ошибки (wrap-around), а целочисленное деление на <code class="inl">0</code> вызывает аппаратный сбой (падение программы); для <code class="inl">f32</code>/<code class="inl">f64</code> деление на <code class="inl">0.0</code> даёт <code class="inl">Inf</code> или <code class="inl">NaN</code>.
             </li>
             <li>
-                <strong>5. НЕ ПЛОДИТЕ АРЕНЫ ВНУТРИ ЦИКЛА КАДРОВ:</strong> Если нужна временная память каждый кадр — создайте одну арену до цикла <code class="inl">while</code> и вызывайте <code class="inl">ar.reset()</code> в конце каждой итерации.
+                <strong>5. ОСТОРОЖНО С <code class="inl">ar.reset()</code> В ЦИКЛЕ КАДРОВ:</strong> Создавайте одну арену до цикла <code class="inl">while</code> и сбрасывайте её в конце итерации. Важно: <strong>после вызова <code class="inl">ar.reset()</code> все указатели (<code class="inl">ptr[T]</code>) и срезы (<code class="inl">slice[T]</code>) на данные из этой арены становятся недействительными</strong> — компилятор это не отследит, а новые аллокации перезапишут старую память.
             </li>
         </ul>
 
         <div class="xref-box">
             <div class="xref-title">// КУДА ДВИГАТЬСЯ ДАЛЬШЕ</div>
             <div class="xref-links">
-                <a class="xref-pill" href="01-intro.html">[01] Структура проекта</a>
+                <a class="xref-pill" href="01-intro.html">[01] Установка и структура проекта</a>
                 <a class="xref-pill" href="02-types.html">[02] Типы и переменные</a>
                 <a class="xref-pill" href="06-memory.html">[06] Структуры и арены памяти</a>
                 <a class="xref-pill" href="11-diagnostics.html">[11] Разбор ошибок E001–E004</a>
