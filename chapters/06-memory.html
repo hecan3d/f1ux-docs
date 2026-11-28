@@ -26,7 +26,7 @@
             В <strong>F1ux</strong> нет виртуальной машины, скрытого подсчёта ссылок и фонового сборщика мусора (Garbage Collector). Вы полностью контролируете расположение байтов в оперативной памяти, время жизни объектов и кэш-локальность данных.
         </p>
         <p class="text">
-            Вместо медленных цепочек мелких аллокаций в куче F1ux продвигает подход <strong>Data-Oriented Design</strong>: плоские структуры <code class="inl">struct</code>, размещение массивов структур подряд в памяти и использование линейных арен (<code class="inl">mem.Arena</code>), которые выделяют память за пару инструкций процессора.
+            Вместо медленных цепочек мелких аллокаций в куче F1ux продвигает подход <strong>Data-Oriented Design</strong>: плоские структуры <code class="inl">struct</code>, размещение массивов структур подряд в памяти и использование линейных арен (<code class="inl">mem.arena_create</code>), которые выделяют память за пару инструкций процессора.
         </p>
 
         <!-- РАЗДЕЛ 6.1 -->
@@ -179,25 +179,25 @@ fn main():
         </div>
 
         <!-- РАЗДЕЛ 6.4 -->
-        <h3 class="sub-h">6.4. Линейные арены (<code class="inl">mem.Arena</code>)</h3>
+        <h3 class="sub-h">6.4. Линейные арены (<code class="inl">mem.arena_create</code>)</h3>
         <p class="text">
             Классический системный аллокатор (<code class="inl">malloc</code> / <code class="inl">free</code>) слишком медленный для игровых циклов и вычислений ИИ: он ищет свободные блоки в списках, блокирует потоки мьютексами и фрагментирует память.
         </p>
         <p class="text">
-            Основной инструмент управления динамической памятью в F1ux — <strong>линейная арена</strong> (<code class="inl">mem.Arena</code>). Арена один раз запрашивает у ОС большой непрерывный блок виртуальной памяти, а каждое выделение внутри неё сводится к простому сдвигу указателя смещения (<code class="inl">offset += aligned_size</code>).
+            Основной инструмент управления динамической памятью в F1ux — <strong>линейная арена</strong> (<code class="inl">ptr[Arena]</code>, создаётся через <code class="inl">mem.arena_create</code>). Арена один раз запрашивает у ОС большой непрерывный блок виртуальной памяти, а каждое выделение внутри неё сводится к простому сдвигу указателя смещения (<code class="inl">offset += aligned_size</code>). В паре с <code class="inl">defer arena.destroy()</code> память гарантированно освобождается при любом выходе из функции.
         </p>
 
         <table>
             <thead>
                 <tr>
-                    <th>МЕТОД <code class="inl">mem.Arena</code></th>
+                    <th>МЕТОД АРЕНЫ</th>
                     <th>СЛОЖНОСТЬ</th>
                     <th>ОПИСАНИЕ И ПОВЕДЕНИЕ</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td><code class="inl">mem.Arena(capacity_bytes)</code></td>
+                    <td><code class="inl">mem.arena_create(capacity_bytes)</code></td>
                     <td><code class="inl">O(1)</code> (системный вызов)</td>
                     <td>Резервирует непрерывный буфер заданного размера (например, <code class="inl">64 * 1024 * 1024</code> для 64 МБ).</td>
                 </tr>
@@ -321,6 +321,7 @@ fn main():
                 <a class="xref-pill" href="07-arrays-math.html">[07] Массивы и slice.from_raw</a>
                 <a class="xref-pill" href="10-ffi-build.html">[10] Передача арен и ptr[T] в C FFI</a>
                 <a class="xref-pill" href="13-from-cpp.html">[13] Память для C++ / Rust-разработчика</a>
+                <a class="xref-pill" href="14-systems.html">[14] enum, defer, asm и атомики</a>
             </div>
         </div>
 

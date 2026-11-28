@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [14] // Системное программирование</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [14] СИСТЕМНОЕ ПРОГРАММИРОВАНИЕ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [14] // ENUM, DEFER, COMPTIME, ASM, ATOMICS &amp; KERNEL MODE</div>
+            <h2>Системное программирование (v1.1+)</h2>
+        </div>
+
+        <p class="text">
+            Начиная с версии <strong>v1.1</strong>, F1ux закрывает полный стек задач системного программирования на уровне C и Rust: алгебраические типы <code class="inl">enum</code> с исчерпывающим <code class="inl">match</code>, детерминированная очистка <code class="inl">defer</code>, вычисления на этапе компиляции <code class="inl">comptime const</code>, встроенный ассемблер x86-64 <code class="inl">asm(...)</code>, атомарные операции, прямые системные вызовы <code class="inl">syscall</code> и сборка без стандартной библиотеки (<code class="inl">--freestanding</code> / <code class="inl">--kernel-mode</code>).
+        </p>
+
+        <!-- РАЗДЕЛ 14.1 -->
+        <h3 class="sub-h">14.1. Размеченные перечисления (<code class="inl">enum</code>) и исчерпывающий <code class="inl">match</code></h3>
+        <p class="text">
+            Перечисления <code class="inl">enum</code> в F1ux могут хранить полезную нагрузку (варианты с именованными полями). Компилятор проверяет конструкцию <code class="inl">match</code> на <strong>исчерпываемость</strong>: если хотя бы один вариант не обработан и отсутствует ветка по умолчанию <code class="inl">_:</code>, сборка остановится с ошибкой <code class="inl">Error[E003]</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>enum_match_demo.f1x <span class="run-tag">// f1ux run enum_match_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>enum Event:
+    Quit
+    KeyPress(code: i32, repeat: bool)
+    Resize(w: i32, h: i32)
+
+fn handle_event(ev: Event):
+    match ev:
+        Quit:
+            print("Event: Quit")
+        KeyPress(code, rep):
+            print("Key:", code, "repeat:", rep)
+        Resize(w, h):
+            print("Resize:", w, "x", h)
+
+fn main() -> i32:
+    let e1 = Event.KeyPress(65, false)
+    let e2 = Event.Resize(1280, 720)
+    handle_event(e1)
+    handle_event(e2)
+    handle_event(Event.Quit)
+    return 0</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 14.2 -->
+        <h3 class="sub-h">14.2. Детерминированная очистка (<code class="inl">defer</code>)</h3>
+        <p class="text">
+            Оператор <code class="inl">defer</code> откладывает выполнение выражения до выхода из текущей области видимости. Несколько <code class="inl">defer</code> в одном блоке выполняются строго в обратном порядке (<strong>LIFO</strong> — Last In, First Out) при обычном завершении, при <code class="inl">return</code>, а также при <code class="inl">break</code> / <code class="inl">continue</code> внутри циклов.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>defer_lifo.f1x <span class="run-tag">// f1ux run defer_lifo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+fn process(x: i32) -> i32:
+    let ar = mem.arena_create(4096)
+    defer ar.destroy()
+    defer print("1. outer defer")
+
+    if x &gt; 0:
+        defer print("2. inner defer")
+        let buf = ar.alloc[i32](4)
+        buf[0] = x * 2
+        return buf[0]
+
+    return 0
+
+fn main() -> i32:
+    let res = process(21)
+    print("Result:", res)
+    return 0</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 14.3 -->
+        <h3 class="sub-h">14.3. Вычисления при компиляции (<code class="inl">comptime const</code>)</h3>
+        <p class="text">
+            Объявление <code class="inl">const</code> на уровне модуля умеет вычислять чистые функции и таблицы поиска (<code class="inl">arr[T, N]</code>) прямо во время компиляции, помещая готовые байты в секцию только для чтения (<code class="inl">.rodata</code>) с нулевым накладным расходом в рантайме.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>comptime_table.f1x <span class="run-tag">// f1ux run comptime_table.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+fn build_sin_table() -> arr[f32, 4]:
+    let t: arr[f32, 4] = [0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32]
+    for i in 0..4:
+        t[i] = math.sin((i as f64) * 0.5) as f32
+    return t
+
+const SIN_LUT: arr[f32, 4] = build_sin_table()
+
+fn main() -> i32:
+    print("LUT[0]:", SIN_LUT[0], "LUT[1]:", SIN_LUT[1])
+    return 0</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 14.4 -->
+        <h3 class="sub-h">14.4. Встроенный ассемблер x86-64 (<code class="inl">asm</code>) и атомики</h3>
+        <p class="text">
+            Для прямого доступа к инструкциям процессора поддерживается GNU-style <code class="inl">asm("template" : outputs : inputs : clobbers)</code>. Все выходные переменные должны быть заранее объявлены через <code class="inl">let</code> (иначе сработает ошибка <code class="inl">E004</code>).
+        </p>
+        <p class="text">
+            Для lock-free синхронизации между потоками (<code class="inl">thread.spawn</code>) встроены аппаратные атомарные интринсики поверх <code class="inl">i64</code>:
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ИНТРИНСИК</th>
+                    <th>СИГНАТУРА</th>
+                    <th>ДЕЙСТВИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">atomic_load</code></td>
+                    <td><code class="inl">(p: ptr[i64]) -&gt; i64</code></td>
+                    <td>Атомарное чтение 64-битного значения из памяти.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">atomic_store</code></td>
+                    <td><code class="inl">(p: ptr[i64], val: i64)</code></td>
+                    <td>Атомарная запись 64-битного значения.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">atomic_add</code></td>
+                    <td><code class="inl">(p: ptr[i64], val: i64) -&gt; i64</code></td>
+                    <td><code class="inl">LOCK XADD</code>: прибавляет <code class="inl">val</code> и возвращает <strong>предыдущее</strong> значение.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">atomic_cas</code></td>
+                    <td><code class="inl">(p: ptr[i64], expected: i64, desired: i64) -&gt; bool</code></td>
+                    <td><code class="inl">LOCK CMPXCHG</code>: записывает <code class="inl">desired</code>, если текущее равно <code class="inl">expected</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>asm_atomics.f1x <span class="run-tag">// f1ux run asm_atomics.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main() -> i32:
+    # Чтение счётчика тактов процессора (RDTSC) через inline asm
+    let lo: u32 = 0_u32
+    let hi: u32 = 0_u32
+    asm("rdtsc" : "=a"(lo), "=d"(hi))
+    print("RDTSC active:", lo != 0_u32 or hi != 0_u32)
+
+    # Атомарные операции над счётчиком
+    let counter: i64 = 10
+    let prev = atomic_add(&amp;counter, 5)
+    let ok1 = atomic_cas(&amp;counter, 15, 42)
+    let ok2 = atomic_cas(&amp;counter, 15, 99)
+    print("prev:", prev, "now:", atomic_load(&amp;counter), "cas:", ok1, ok2)
+    return 0</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 14.5 -->
+        <h3 class="sub-h">14.5. Прямые <code class="inl">syscall</code>, <code class="inl">--freestanding</code> и <code class="inl">--kernel-mode</code></h3>
+        <p class="text">
+            Для написания ядер ОС, модулей ядра и минимальных ELF-бинарников без рантайма F1ux предоставляет:
+        </p>
+
+        <ul class="tech-list">
+            <li>
+                <strong><code class="inl">syscall(num, a1..a6) -&gt; i64</code>:</strong> Генерирует прямую инструкцию <code class="inl">syscall</code> по соглашению Linux x86-64 ABI (<code class="inl">rax</code> = номер, аргументы в <code class="inl">rdi, rsi, rdx, r10, r8, r9</code>). Принимает от 1 до 7 целочисленных аргументов или указателей.
+            </li>
+            <li>
+                <strong><code class="inl">--freestanding</code> и <code class="inl">-nostdlib</code>:</strong> Отключает привязку к <code class="inl">libruntime</code> и <code class="inl">libc</code>, позволяя определить собственную точку входа <code class="inl">@export fn _start():</code>.
+            </li>
+            <li>
+                <strong><code class="inl">--kernel-mode</code>:</strong> Включает строгий режим ядра: запрещает инструкции с плавающей точкой/SIMD (XMM/YMM), модули <code class="inl">gfx</code>/<code class="inl">audio</code>/<code class="inl">ml</code> и отключает Red Zone. Атрибут <code class="inl">@section(".modinfo")</code> размещает константы в нужных ELF-секциях.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>kernel_syscall.f1x <span class="run-tag">// f1ux build kernel_syscall.f1x --kernel-mode -nostdlib</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>@export
+@section(".modinfo")
+const __mod_info: str = "license=GPL"
+
+@export
+fn _start():
+    # Linux x86-64: sys_write(fd=1, buf, len=7) и sys_exit(0)
+    syscall(1, 1, cstr("sys_ok\n"), 7)
+    syscall(60, 0)</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="06-memory.html">[06] Структуры и арены памяти</a>
+                <a class="xref-pill" href="10-ffi-build.html">[10] Сборка и C FFI</a>
+                <a class="xref-pill" href="11-diagnostics.html">[11] Ошибки E003 / E004</a>
+                <a class="xref-pill" href="15-stdlib.html">[15] Стандартная библиотека (thread, io, net)</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [16] // Мини-проекты за 5 минут (Cookbooks)</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [16] МИНИ-ПРОЕКТЫ ЗА 5 МИНУТ</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [16] // PRACTICAL COOKBOOKS</div>
+            <h2>Мини-проекты за 5 минут (Cookbooks)</h2>
+        </div>
+
+        <p class="text">
+            Три готовых, автономных рецепта, которые показывают практическое применение F1ux: 2D-игра с управлением, консольный загрузчик пакетов (мини-<code class="inl">pip</code>) и интерактивный инференс-чат поверх тензоров <code class="inl">ml</code>. Каждый пример можно сразу проверить через <code class="inl">f1ux check</code> и запустить через <code class="inl">f1ux run</code>.
+        </p>
+
+        <!-- РЕЦЕПТ 1 -->
+        <h3 class="sub-h">16.1. 2D мини-игра на <code class="inl">gfx</code> + <code class="inl">input</code></h3>
+        <p class="text">
+            Управляйте синим квадратом клавишами <code class="inl">W A S D</code> (или стрелками) и собирайте оранжевую цель. Физика привязана к <code class="inl">win.delta_time()</code>, окно закрывается по <code class="inl">Escape</code> или крестику.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>cookbook_2d_game.f1x <span class="run-tag">// f1ux run cookbook_2d_game.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import input
+import math
+
+fn main() -> i32:
+    let win = gfx.Window("F1UX // COLLECTOR", 800, 600)
+    defer win.close()
+
+    let px: f32 = 380.0
+    let py: f32 = 280.0
+    let tx: f32 = 180.0
+    let ty: f32 = 160.0
+    let score: i32 = 0
+
+    while win.is_open():
+        if input.key_pressed(Key.Escape):
+            break
+
+        let dt = win.delta_time()
+        let speed: f32 = 280.0
+        if input.key_down(Key.D):
+            px += speed * dt
+        if input.key_down(Key.A):
+            px -= speed * dt
+        if input.key_down(Key.S):
+            py += speed * dt
+        if input.key_down(Key.W):
+            py -= speed * dt
+
+        if math.abs(px - tx) &lt; 32.0 and math.abs(py - ty) &lt; 32.0:
+            score += 1
+            tx = ((score * 173 + 90) % 700) as f32
+            ty = ((score * 251 + 70) % 500) as f32
+
+        win.clear(gfx.rgb(10, 12, 16))
+        win.draw_rect(tx, ty, 28.0, 28.0, gfx.Color.Orange, radius = 6.0)
+        win.draw_rect(px, py, 36.0, 36.0, gfx.Color.Cyan, radius = 4.0)
+        win.text("WASD to move | ESC to quit", 16.0, 16.0, 18.0, gfx.Color.White)
+        win.present()
+    return 0</pre>
+        </div>
+
+        <!-- РЕЦЕПТ 2 -->
+        <h3 class="sub-h">16.2. Загрузчик пакетов на <code class="inl">net</code> + <code class="inl">io.sha256</code> + <code class="inl">archive</code> (мини-<code class="inl">pip</code>)</h3>
+        <p class="text">
+            Сценарий скачивает файл через атомарный <code class="inl">net.download_file</code> (во временный <code class="inl">.part</code>), считает контрольную сумму <code class="inl">io.sha256</code>, упаковывает его в <code class="inl">.zip</code> и безопасно распаковывает с защитой от Zip Slip.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>cookbook_mini_pip.f1x <span class="run-tag">// f1ux run cookbook_mini_pip.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import archive
+import io
+import mem
+import net
+
+fn main() -> i32:
+    let ar = mem.arena_create(65536)
+    defer ar.destroy()
+
+    let url = "https://raw.githubusercontent.com/hecan3d/f1ux/main/docs/llms.txt"
+    io.mkdir("pkg_stage/src")
+
+    if not net.download_file(url, "pkg_stage/src/llms.txt"):
+        print("Download failed:", net.last_error())
+        return 1
+
+    let hash = io.sha256("pkg_stage/src/llms.txt", ar)
+    print("SHA256:", hash)
+
+    if not archive.pack("pkg_stage/src", "pkg_stage/pkg.zip"):
+        print("Pack failed:", archive.last_error())
+        return 1
+
+    if not archive.extract("pkg_stage/pkg.zip", "pkg_stage/installed"):
+        print("Extract failed:", archive.last_error())
+        return 1
+
+    print("Installed ok:", io.file_exists("pkg_stage/installed/llms.txt"))
+    io.remove_tree("pkg_stage")
+    return 0</pre>
+        </div>
+
+        <!-- РЕЦЕПТ 3 -->
+        <h3 class="sub-h">16.3. Интерактивный инференс на <code class="inl">ml</code> + <code class="inl">io.input</code></h3>
+        <p class="text">
+            Мини-трансформер в цикле запрашивает ID входного токена через <code class="inl">io.input_i64</code>, прогоняет его через <code class="inl">rms_norm</code>, <code class="inl">rope_neox</code>, обновляет KV-кэш и предсказывает следующий токен через <code class="inl">ml.attention_step</code> + <code class="inl">ml.argmax</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>cookbook_ml_chat.f1x <span class="run-tag">// f1ux run cookbook_ml_chat.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import io
+import ml
+
+fn main() -> i32:
+    ml.set_device("auto")
+    let emb = ml.randn([32, 8])
+    let norm_w = ml.zeros([1, 8])
+    for i in 0..8:
+        norm_w[0][i] = 1.0
+    let wq = ml.randn([8, 8])
+    let wk = ml.randn([8, 4])
+    let wv = ml.randn([8, 4])
+    let wo = ml.randn([8, 8])
+    let k_cache = ml.zeros([16, 4])
+    let v_cache = ml.zeros([16, 4])
+
+    for pos in 0..4:
+        let tok_id = io.input_i64("Token ID (0..31): ")
+        if tok_id &lt; 0 or tok_id &gt;= 32:
+            break
+
+        let x = ml.embedding(emb, tok_id)
+        let xn = ml.rms_norm(x, norm_w, 0.00001)
+        let qh = ml.reshape_2d(xn @ wq, 2, 4)
+        let kh = ml.reshape_2d(xn @ wk, 1, 4)
+        let q_rot = ml.reshape_2d(ml.rope_neox(qh, pos, 1000000.0), 1, 8)
+        let k_rot = ml.reshape_2d(ml.rope_neox(kh, pos, 1000000.0), 1, 4)
+
+        ml.kv_cache_update(k_cache, pos, k_rot)
+        ml.kv_cache_update(v_cache, pos, xn @ wv)
+
+        let attn = ml.attention_step(q_rot, k_cache, v_cache, pos, 2, 1, 4)
+        let next_tok = ml.argmax(ml.add(x, attn @ wo))
+        print("Predicted next token:", next_tok)
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="08-tensors-ml.html">[08] Туториал LLM / Qwen</a>
+                <a class="xref-pill" href="09-graphics-io.html">[09] Графика gfx и input</a>
+                <a class="xref-pill" href="15-stdlib.html">[15] Stdlib: io, net, archive</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

@@ -208,28 +208,130 @@ fn main():
         </ul>
 
         <!-- РАЗДЕЛ 8.6 -->
-        <h3 class="sub-h">8.6. Примитивы LLM (Qwen / Transformer), квантование GGUF и GPU (CUDA / ROCm)</h3>
+        <h3 class="sub-h">8.6. Туториал: Запуск LLM / Qwen на F1ux</h3>
         <p class="text">
-            В модуль <code class="inl">ml</code> встроены готовые примитивы для запуска современных языковых моделей: <code class="inl">ml.embedding</code>, <code class="inl">ml.rms_norm</code>, <code class="inl">ml.rope</code>, <code class="inl">ml.rope_neox</code>, <code class="inl">ml.silu</code>, <code class="inl">ml.reshape_2d</code>, <code class="inl">ml.kv_cache_update</code>, <code class="inl">ml.attention_step</code> (GQA), загрузчик <code class="inl">ml.load_safetensors</code> (<code class="inl">F32/BF16/F16</code>), распаковка и быстрый многопоточный <code class="inl">matmul</code> для квантованных весов GGUF (<code class="inl">Q8_0</code>, <code class="inl">Q4_K</code>, <code class="inl">Q6_K</code>), а также BPE-токенизатор <code class="inl">ml.tokenizer_load</code> / <code class="inl">encode</code> / <code class="inl">decode</code> и переключение на GPU (<code class="inl">ml.set_device("auto")</code>).
+            В модуль <code class="inl">ml</code> встроены все примитивы для запуска современных трансформеров (LLaMA, Qwen2, Qwen3) без внешних фреймворков вроде PyTorch. Ниже — полный разбор конвейера от выбора устройства до генерации токенов.
         </p>
 
+        <ul class="tech-list">
+            <li>
+                <strong>1. БЭКЕНД ВЫЧИСЛЕНИЙ (<code class="inl">ml.set_device</code>):</strong> Вызов <code class="inl">ml.set_device("auto")</code> автоматически выбирает лучший доступный ускоритель: <strong>CUDA</strong> → <strong>ROCm</strong> → <strong>CPU</strong> (с рантайм-диспетчем AVX2+FMA / SSE2 / Scalar). Доступность проверяется через <code class="inl">ml.has_cuda()</code>, <code class="inl">ml.has_rocm()</code> и <code class="inl">ml.device() -&gt; str</code>.
+            </li>
+            <li>
+                <strong>2. ЗАГРУЗКА ВЕСОВ И КВАНТОВАНИЕ:</strong> Для <code class="inl">.safetensors</code> (F32/BF16/F16) используйте <code class="inl">ml.load_safetensors(path, tensor_name)</code>. Для GGUF-весов (<code class="inl">Q8_0</code>, <code class="inl">Q4_K</code>, <code class="inl">Q6_K</code>) доступны распаковка <code class="inl">ml.dequant_q8_0(raw, rows, cols)</code> / <code class="inl">dequant_q4_k</code> / <code class="inl">dequant_q6_k</code> и быстрый многопоточный fused-matmul <code class="inl">ml.matmul_q8_0(a, w_q8, out_features)</code> / <code class="inl">matmul_q4_k</code> / <code class="inl">matmul_q6_k</code> (без выделения промежуточного <code class="inl">f32</code>-тензора).
+            </li>
+            <li>
+                <strong>3. RMSNORM И ROPE VS ROPE_NEOX:</strong> <code class="inl">ml.rms_norm(x, weight, eps)</code> нормализует скрытое состояние перед вниманием и FFN. Для позиционного кодирования LLaMA использует <code class="inl">ml.rope(x, pos, theta)</code> (чередующиеся пары <code class="inl">2*i, 2*i+1</code>), а модели семейства Qwen2/Qwen3 — <code class="inl">ml.rope_neox(x, pos, theta)</code> (разделение пополам <code class="inl">i, i + head_dim/2</code>).
+            </li>
+            <li>
+                <strong>4. KV-КЭШ И GQA (<code class="inl">attention_step</code>):</strong> <code class="inl">ml.kv_cache_update(cache, pos, vec)</code> записывает текущий вектор K/V в кэш на позицию <code class="inl">pos</code>, а <code class="inl">ml.attention_step(q, k_cache, v_cache, pos, n_q_heads, n_kv_heads, head_dim)</code> выполняет Grouped-Query Attention с каузальной маской за один вызов.
+            </li>
+            <li>
+                <strong>5. ТОКЕНАЙЗЕР:</strong> <code class="inl">ml.tokenizer_load("tokenizer.json")</code> загружает BPE-словарь, <code class="inl">ml.tokenizer_encode(tok, text, arena) -&gt; slice[i64]</code> кодирует промпт, а <code class="inl">ml.tokenizer_decode(tok, id) -&gt; str</code> декодирует предсказанный токен <code class="inl">ml.argmax(logits)</code>.
+            </li>
+        </ul>
+
+        <div class="diag-box">
+            <div class="diag-bar">ВАЖНО // ПЕРЕД ВЫЗОВОМ ML.ROPE_NEOX ДЛЯ QWEN</div>
+            <pre>Проекции Q и K обычно имеют форму [1, n_heads * head_dim].
+Перед ml.rope_neox(heads, pos, theta) ОБЯЗАТЕЛЬНО сделайте reshape по head_dim:
+    let q_heads = ml.reshape_2d(q, n_q_heads, head_dim)
+    let q_rot   = ml.rope_neox(q_heads, pos, 1000000.0)
+Иначе split-half вращение применится ко всему вектору целиком вместо каждой головы отдельно.</pre>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ОПЕРАЦИЯ LLM</th>
+                    <th>СИГНАТУРА В <code class="inl">ml</code></th>
+                    <th>НАЗНАЧЕНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Устройство</td>
+                    <td><code class="inl">ml.set_device("auto"|"cuda"|"rocm"|"cpu")</code></td>
+                    <td>Выбор бэкенда вычислений (<code class="inl">ml.device()</code> вернёт активный).</td>
+                </tr>
+                <tr>
+                    <td>Safetensors</td>
+                    <td><code class="inl">ml.load_safetensors(path, name)</code></td>
+                    <td>Чтение тензора F32/BF16/F16 в <code class="inl">tensor[f32]</code>.</td>
+                </tr>
+                <tr>
+                    <td>GGUF MatMul</td>
+                    <td><code class="inl">ml.matmul_q4_k(a, w_q4, out_features)</code></td>
+                    <td>Прямое умножение на квантованные веса (<code class="inl">q8_0</code> / <code class="inl">q4_k</code> / <code class="inl">q6_k</code>).</td>
+                </tr>
+                <tr>
+                    <td>RoPE (Qwen)</td>
+                    <td><code class="inl">ml.rope_neox(x, pos, theta)</code></td>
+                    <td>Split-half поворот для каждой головы <code class="inl">[n_heads, head_dim]</code>.</td>
+                </tr>
+                <tr>
+                    <td>KV-кэш + GQA</td>
+                    <td><code class="inl">ml.kv_cache_update</code> / <code class="inl">ml.attention_step</code></td>
+                    <td>Обновление кэша и шаг внимания с <code class="inl">n_q_heads</code> / <code class="inl">n_kv_heads</code>.</td>
+                </tr>
+                <tr>
+                    <td>Токенизатор</td>
+                    <td><code class="inl">ml.tokenizer_load</code> / <code class="inl">encode</code> / <code class="inl">decode</code></td>
+                    <td>Загрузка <code class="inl">tokenizer.json</code>, кодирование в <code class="inl">slice[i64]</code> и декодирование.</td>
+                </tr>
+            </tbody>
+        </table>
+
         <div class="code-box">
-            <div class="code-bar"><span>llm_transformer_step.f1x <span class="run-tag">// f1ux run llm_transformer_step.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <div class="code-bar"><span>qwen_decoder_step.f1x <span class="run-tag">// f1ux run qwen_decoder_step.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import ml
 
-fn main():
+fn main() -> i32:
     ml.set_device("auto")
-    let emb_table = ml.randn([16, 8])
-    let gamma = ml.zeros([1, 8])
-    for i in 0..8:
-        gamma[0][i] = 1.0
+    print("Active device:", ml.device())
 
+    # Параметры мини-слоя (2 Q-головы, 1 KV-голова, head_dim = 4 -> GQA 2:1)
+    let n_q_heads: i64 = 2
+    let n_kv_heads: i64 = 1
+    let head_dim: i64 = 4
+    let hidden: i64 = n_q_heads * head_dim
+
+    let emb_table = ml.randn([16, hidden])
+    let norm_w = ml.zeros([1, hidden])
+    for i in 0..hidden:
+        norm_w[0][i] = 1.0
+    let wq = ml.randn([hidden, hidden])
+    let wk = ml.randn([hidden, head_dim])
+    let wv = ml.randn([hidden, head_dim])
+    let wo = ml.randn([hidden, hidden])
+
+    let k_cache = ml.zeros([8, head_dim])
+    let v_cache = ml.zeros([8, head_dim])
+
+    # Шаг генерации на позиции pos = 0 для токена id = 3
     let x = ml.embedding(emb_table, 3)
-    let norm = ml.rms_norm(x, gamma, 0.00001)
-    let heads = ml.reshape_2d(norm, 2, 4)
-    let rot = ml.rope_neox(heads, 0, 10000.0)
-    let act = ml.silu(rot)
-    print("Device:", ml.device(), "act[0][0]:", act[0][0])</pre>
+    let x_norm = ml.rms_norm(x, norm_w, 0.00001)
+
+    let q_flat = x_norm @ wq
+    let k_flat = x_norm @ wk
+    let v_flat = x_norm @ wv
+
+    # Обязательный reshape_2d по head_dim перед rope_neox
+    let q_heads = ml.reshape_2d(q_flat, n_q_heads, head_dim)
+    let k_heads = ml.reshape_2d(k_flat, n_kv_heads, head_dim)
+    let q_rot = ml.rope_neox(q_heads, 0, 1000000.0)
+    let k_rot = ml.rope_neox(k_heads, 0, 1000000.0)
+
+    let q_1d = ml.reshape_2d(q_rot, 1, hidden)
+    let k_1d = ml.reshape_2d(k_rot, 1, head_dim)
+    ml.kv_cache_update(k_cache, 0, k_1d)
+    ml.kv_cache_update(v_cache, 0, v_flat)
+
+    let attn = ml.attention_step(q_1d, k_cache, v_cache, 0, n_q_heads, n_kv_heads, head_dim)
+    let out = ml.add(x, attn @ wo)
+    let next_id = ml.argmax(out)
+    print("Next token id:", next_id, "out[0][0]:", out[0][0])
+    return 0</pre>
         </div>
 
         <!-- РАЗДЕЛ 8.7 -->
@@ -265,6 +367,7 @@ fn main():
                 <a class="xref-pill" href="07-arrays-math.html">[07] Массивы и векторы</a>
                 <a class="xref-pill" href="11-diagnostics.html">[11] Ошибка размерностей E002</a>
                 <a class="xref-pill" href="12-from-python.html">[12] Переход с Python / NumPy</a>
+                <a class="xref-pill" href="16-cookbooks.html">[16] Мини-проекты за 5 минут (LLM-чат)</a>
             </div>
         </div>
 

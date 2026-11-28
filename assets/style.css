@@ -564,6 +564,9 @@ a.doc-link:hover {
 }
 
 .diag-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     padding: 7px 14px;
     background: #140a0e;
     border-bottom: 1px solid #381822;
@@ -584,4 +587,80 @@ a.doc-link:hover {
     color: var(--highlight);
     font-size: 0.72rem;
     margin-left: 10px;
+}
+
+/* Поиск по документации в сайдбаре */
+.search-box {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+    position: relative;
+}
+
+.search-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    padding: 8px 10px;
+    outline: none;
+}
+
+.search-input:focus {
+    border-color: var(--highlight);
+}
+
+.search-input::placeholder {
+    color: var(--text-dim);
+}
+
+.search-results {
+    display: none;
+    margin-top: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+}
+
+.search-results.open {
+    display: block;
+}
+
+.search-item {
+    display: block;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-decoration: none;
+    color: var(--text);
+    font-size: 0.8rem;
+}
+
+.search-item:last-child {
+    border-bottom: none;
+}
+
+.search-item:hover {
+    background: var(--bg-hover);
+}
+
+.search-item-title {
+    font-family: var(--mono);
+    color: var(--highlight);
+    font-size: 0.76rem;
+}
+
+.search-item-sub {
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    margin-top: 2px;
+}
+
+.search-empty {
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--text-dim);
 }

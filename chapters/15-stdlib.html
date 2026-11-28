@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [15] // Стандартная библиотека (io, net, archive, thread, strings, os)</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] СТАНДАРТНАЯ БИБЛИОТЕКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [15] // STDLIB: IO, NET, ARCHIVE, THREAD, STRINGS &amp; OS</div>
+            <h2>Стандартная библиотека (<code class="inl">io</code>, <code class="inl">net</code>, <code class="inl">archive</code>, <code class="inl">thread</code>)</h2>
+        </div>
+
+        <p class="text">
+            Стандартная библиотека F1ux v1.1 покрывает задачи CLI-утилит, пакетных менеджеров, сетевых сервисов и многопоточных вычислений без внешних зависимостей. Большинство операций со строками и буферами принимают <code class="inl">ptr[Arena]</code>, чтобы не оставлять утечек памяти.
+        </p>
+
+        <!-- РАЗДЕЛ 15.1 -->
+        <h3 class="sub-h">15.1. Гибридный терминальный ввод (<code class="inl">io.input*</code>)</h3>
+        <p class="text">
+            В F1ux совмещены два стиля консольного ввода: построчный (как <code class="inl">input()</code> в Python) и токенный по пробелам (как <code class="inl">std::cin</code> в C++). Во все функции можно опционально передать строку приглашения <code class="inl">prompt: str</code>.
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ВОЗВРАЩАЕТ</th>
+                    <th>ПОВЕДЕНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">io.input([prompt])</code></td>
+                    <td><code class="inl">str</code></td>
+                    <td>Читает целую строку до <code class="inl">\n</code> (обрезая перевод строки).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_word([prompt])</code></td>
+                    <td><code class="inl">str</code></td>
+                    <td>Читает следующий токен до пробела/перевода строки.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_i32([prompt])</code> / <code class="inl">io.input_i64([prompt])</code></td>
+                    <td><code class="inl">i32</code> / <code class="inl">i64</code></td>
+                    <td>Считывает следующий токен и парсит целое число.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_f32([prompt])</code> / <code class="inl">io.input_f64([prompt])</code></td>
+                    <td><code class="inl">f32</code> / <code class="inl">f64</code></td>
+                    <td>Считывает следующий токен и парсит число с плавающей точкой.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.has_next()</code></td>
+                    <td><code class="inl">bool</code></td>
+                    <td>Проверяет, остались ли в <code class="inl">stdin</code> непрочитанные данные (до EOF).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 15.2 -->
+        <h3 class="sub-h">15.2. Файловая система, хэши SHA-256 и <code class="inl">last_error()</code></h3>
+        <p class="text">
+            Модуль <code class="inl">io</code> предоставляет безопасные примитивы для работы с файлами и каталогами. При ошибке любой операции (возврате <code class="inl">false</code> или пустой строки) текстовую причину можно получить через <code class="inl">io.last_error() -&gt; str</code> (единый механизм с <code class="inl">net.last_error()</code> и <code class="inl">archive.last_error()</code>).
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ <code class="inl">io</code></th>
+                    <th>ОПИСАНИЕ И ГАРАНТИИ БЕЗОПАСНОСТИ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">io.read_file(path, arena) -&gt; slice[u8]</code></td>
+                    <td>Читает весь файл целиком в буфер арены.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.write_file(path, data: slice[u8]) -&gt; bool</code></td>
+                    <td>Записывает байтовый срез в файл.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.file_exists(path) -&gt; bool</code> / <code class="inl">io.is_dir(path) -&gt; bool</code></td>
+                    <td>Проверка существования файла или каталога.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.mkdir(path) -&gt; bool</code></td>
+                    <td>Рекурсивно создаёт каталог и все недостающие родительские папки.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove(path) -&gt; bool</code></td>
+                    <td>Удаляет один файл или пустой каталог.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove_tree(rel_path) -&gt; bool</code></td>
+                    <td>Рекурсивное удаление дерева каталогов. Разрешены <strong>только относительные пути</strong> внутри рабочего каталога (защита от случайного удаления <code class="inl">/</code> или <code class="inl">C:\</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove_tree_in(root_dir, path) -&gt; bool</code></td>
+                    <td>Рекурсивное удаление с проверкой, что <code class="inl">path</code> строго находится внутри <code class="inl">root_dir</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.copy_file(src, dst) -&gt; bool</code></td>
+                    <td>Копирует файл <code class="inl">src</code> в <code class="inl">dst</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.list_dir(path, arena) -&gt; slice[str]</code></td>
+                    <td>Возвращает список имён файлов и подкаталогов.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.sha256(path, arena) -&gt; str</code></td>
+                    <td>Вычисляет SHA-256 хэш файла (64 hex-символа). Для строки есть <code class="inl">io.sha256_str(data, arena)</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- РАЗДЕЛ 15.3 -->
+        <h3 class="sub-h">15.3. Сеть, HTTPS (<code class="inl">net</code>) и защищённые архивы (<code class="inl">archive</code>)</h3>
+        <ul class="tech-list">
+            <li>
+                <strong>HTTPS И ЗАГРУЗКИ (<code class="inl">net</code>):</strong> <code class="inl">net.http_get(url, arena) -&gt; str</code> загружает ответ в память с жёстким лимитом <strong>16 MB</strong>. Для больших файлов и бинарников используйте <code class="inl">net.download_file(url, dest_path) -&gt; bool</code> — файл скачивается во временный <code class="inl">.part</code> и атомарно переименовывается только после успеха. Для низкоуровневых сокетов есть <code class="inl">net.tcp_connect</code>, <code class="inl">net.tcp_listen</code>, <code class="inl">net.tcp_accept</code>, <code class="inl">net.send</code>, <code class="inl">net.recv</code>, <code class="inl">net.close</code>.
+            </li>
+            <li>
+                <strong>АРХИВЫ (<code class="inl">archive</code>):</strong> <code class="inl">archive.pack(src_dir, archive_path) -&gt; bool</code> и <code class="inl">archive.extract(archive_path, dest_dir) -&gt; bool</code> поддерживают <code class="inl">.zip</code> и <code class="inl">.tar.gz</code> (без запуска shell, через <code class="inl">execvp</code>/<code class="inl">tar</code>). При распаковке действует белый список типов записей (только обычные файлы <code class="inl">-</code> и каталоги <code class="inl">d</code>): симлинки, обход путей (<strong>Zip Slip</strong> <code class="inl">../</code>) и zip-бомбы блокируются, а детали ошибки доступны в <code class="inl">archive.last_error()</code>.
+            </li>
+        </ul>
+
+        <div class="code-box">
+            <div class="code-bar"><span>fs_sha256_demo.f1x <span class="run-tag">// f1ux run fs_sha256_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import io
+import mem
+
+fn main() -> i32:
+    let ar = mem.arena_create(65536)
+    defer ar.destroy()
+
+    let msg: str = "hello f1ux"
+    let digest = io.sha256_str(msg, ar)
+    print("SHA256:", digest)
+
+    if not io.mkdir("tmp_demo"):
+        print("mkdir error:", io.last_error())
+        return 1
+
+    let entries = io.list_dir("tmp_demo", ar)
+    print("Entries in tmp_demo:", entries.len)
+    io.remove_tree("tmp_demo")
+    return 0</pre>
+        </div>
+
+        <!-- РАЗДЕЛ 15.4 -->
+        <h3 class="sub-h">15.4. Потоки (<code class="inl">thread</code>), строки (<code class="inl">strings</code>) и ОС (<code class="inl">os</code>)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>МОДУЛЬ</th>
+                    <th>ФУНКЦИИ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">thread</code></td>
+                    <td><code class="inl">thread.spawn(fn_ptr, arg: ptr[u8]) -&gt; ptr[void]</code>, <code class="inl">thread.join(t)</code>, <code class="inl">thread.cpu_count() -&gt; i32</code>, <code class="inl">thread.sleep_ms(ms: i32)</code>, <code class="inl">thread.mutex_create()</code>, <code class="inl">mutex_lock(m)</code>, <code class="inl">mutex_unlock(m)</code>, <code class="inl">mutex_destroy(m)</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">strings</code></td>
+                    <td><code class="inl">strings.contains(s, sub)</code>, <code class="inl">starts_with(s, prefix)</code>, <code class="inl">trim(s)</code>, <code class="inl">split(s, delim, arena) -&gt; slice[str]</code>, <code class="inl">parse_i64(s)</code>, <code class="inl">parse_f32(s)</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">os</code></td>
+                    <td><code class="inl">os.args() -&gt; slice[str]</code>, <code class="inl">os.env(name: str) -&gt; str</code>, <code class="inl">os.exit(code: i32)</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="code-box">
+            <div class="code-bar"><span>thread_strings_demo.f1x <span class="run-tag">// f1ux run thread_strings_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+import os
+import strings
+import thread
+
+fn worker(arg: ptr[u8]):
+    let cnt = arg as ptr[i64]
+    atomic_add(cnt, 1)
+
+fn main() -> i32:
+    let ar = mem.arena_create(4096)
+    defer ar.destroy()
+
+    let parts = strings.split("alpha,beta,gamma", ",", ar)
+    let args = os.args()
+    print("CPU cores:", thread.cpu_count(), "parts:", parts.len, "args:", args.len)
+
+    let done: i64 = 0
+    let t = thread.spawn(worker, &amp;done as ptr[u8])
+    thread.join(t)
+    print("Worker done:", atomic_load(&amp;done))
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="09-graphics-io.html">[09] Графика, UI, ввод и звук</a>
+                <a class="xref-pill" href="14-systems.html">[14] Системные фичи (defer, атомики)</a>
+                <a class="xref-pill" href="16-cookbooks.html">[16] Мини-проекты за 5 минут (мини-pip)</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>
