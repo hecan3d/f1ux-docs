@@ -184,6 +184,15 @@ fn main():
         </ul>
 
         <div class="code-box">
+            <div class="code-bar"><span>vec3_add.f1x <span class="run-tag">// f1ux run vec3_add.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let a = vec3(1.0, 2.0, 3.0)
+    let b = vec3(4.0, 5.0, 6.0)
+    let c = a + b
+    print("a + b =", c.x, c.y, c.z)</pre>
+        </div>
+
+        <div class="code-box">
             <div class="code-bar"><span>vectors_swizzling.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>fn main():
     let pos = vec3(12.0, 4.5, -8.0)
@@ -324,6 +333,15 @@ fn main():
     if hit_dist >= 0.0:
         let hit_point = origin + dir * hit_dist
         print("Target hit at distance:", hit_dist, "Z:", hit_point.z)</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="06-memory.html">[06] Линейные арены (mem.Arena)</a>
+                <a class="xref-pill" href="08-tensors-ml.html">[08] Тензоры и оператор '@'</a>
+                <a class="xref-pill" href="12-from-python.html">[12] Срезы и векторы после Python</a>
+            </div>
         </div>
 
         <!-- Навигация PREV / INDEX / NEXT -->

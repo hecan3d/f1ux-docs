@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [12] // F1ux для Python-разработчика</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [12] F1UX ДЛЯ PYTHON-РАЗРАБОТЧИКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [12] // BRIDGE GUIDE: PYTHON → F1UX</div>
+            <h2>F1ux для Python-разработчика</h2>
+        </div>
+
+        <p class="text">
+            Если вы привыкли писать на <strong>Python</strong> (и особенно на NumPy / PyTorch), синтаксис F1ux покажется знакомым с первой минуты: здесь те же блоки на отступах, двоеточия, комментарии <code class="inl">#</code> и оператор матричного умножения <code class="inl">@</code>. Но под капотом F1ux — это нативный компилятор в машинный код <strong>x86-64</strong> без интерпретатора и сборщика мусора.
+        </p>
+
+        <h3 class="sub-h">12.1. Что покажется знакомым, а что — нет</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>КОНЦЕПЦИЯ</th>
+                    <th>PYTHON</th>
+                    <th>F1UX</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Блоки кода</td>
+                    <td>Отступы (4 пробела) + <code class="inl">:</code></td>
+                    <td>То же самое: 4 пробела + <code class="inl">:</code> (табы запрещены)</td>
+                </tr>
+                <tr>
+                    <td>Комментарии</td>
+                    <td><code class="inl"># комментарий</code></td>
+                    <td><code class="inl"># комментарий</code></td>
+                </tr>
+                <tr>
+                    <td>Переменные</td>
+                    <td><code class="inl">x = 10</code> (динамическая)</td>
+                    <td><code class="inl">let x = 10</code> или <code class="inl">let x: i32 = 10</code> (тип фиксируется)</td>
+                </tr>
+                <tr>
+                    <td>Функции</td>
+                    <td><code class="inl">def add(a, b):</code></td>
+                    <td><code class="inl">fn add(a: i32, b: i32) -&gt; i32:</code></td>
+                </tr>
+                <tr>
+                    <td>Цикл по диапазону</td>
+                    <td><code class="inl">for i in range(0, 10, 2):</code></td>
+                    <td><code class="inl">for i in 0..10 step 2:</code></td>
+                </tr>
+                <tr>
+                    <td>Матричное умножение</td>
+                    <td><code class="inl">c = a @ b</code> (NumPy)</td>
+                    <td><code class="inl">let c = a @ b</code> (проверка форм в compile-time + AVX2)</td>
+                </tr>
+                <tr>
+                    <td>Память</td>
+                    <td>Сборщик мусора (GC)</td>
+                    <td>Стек + линейные арены <code class="inl">mem.Arena</code> (без пауз GC)</td>
+                </tr>
+                <tr>
+                    <td>Запуск</td>
+                    <td><code class="inl">python main.py</code></td>
+                    <td><code class="inl">f1ux run main.f1x</code> (собирает и запускает нативный бинарник)</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">12.2. Три главных отличия, о которых стоит помнить</h3>
+        <ul class="tech-list">
+            <li>
+                <strong>[01] ТИПЫ НЕ МЕНЯЮТСЯ НА ЛЕТУ:</strong> Нельзя сначала записать в <code class="inl">x</code> число, а потом строку. Для вывода типов используйте <code class="inl">let</code>, а для явного приведения — <code class="inl">as</code> (например, <code class="inl">count as f32</code>).
+            </li>
+            <li>
+                <strong>[02] ВМЕСТО СПИСКОВ <code class="inl">list</code> — МАССИВЫ И СРЕЗЫ:</strong> В F1ux нет резиновых питоновских списков с гетерогенными объектами. Используйте фиксированные <code class="inl">arr[T, N]</code>, срезы <code class="inl">slice[T]</code> или <code class="inl">mem.Arena</code> (<a class="doc-link" href="06-memory.html">Глава 06</a>, <a class="doc-link" href="07-arrays-math.html">Глава 07</a>).
+            </li>
+            <li>
+                <strong>[03] ДЕТЕРМИНИРОВАННАЯ ОЧИСТКА (<code class="inl">defer</code>):</strong> Если вы выделили арену или открыли ресурс, напишите <code class="inl">defer arena.destroy()</code> сразу после создания — компилятор сам вызовет очистку при выходе из функции, как <code class="inl">with</code>-контекст в Python.
+            </li>
+        </ul>
+
+        <h3 class="sub-h">12.3. Живой пример для Python-разработчика <span class="run-tag">f1ux run py_bridge.f1x</span></h3>
+        <p class="text">
+            Ниже — полный запускаемый файл, который выглядит почти как Python + NumPy, но компилируется в чистый машинный код:
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>py_bridge.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+# Функции объявляются через fn, типы аргументов обязательны
+fn dot_and_scale(a: vec3, b: vec3, factor: f32 = 1.0) -> f32:
+    return math.dot(a, b) * factor
+
+fn main():
+    let v1 = vec3(1.0, 2.0, 3.0)
+    let v2 = vec3(4.0, 5.0, 6.0)
+
+    # Именованный аргумент и дефолты — как в Python
+    let res = dot_and_scale(v1, v2, factor = 0.5)
+    print("Scaled dot product:", res)
+
+    # Диапазон 0..5 с шагом 2 (выведет 0, 2, 4)
+    for i in 0..5 step 2:
+        print("Step i =", i)</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// ЧТО ПОЧИТАТЬ ДАЛЬШЕ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="02-types.html">[02] Переменные и типы</a>
+                <a class="xref-pill" href="06-memory.html">[06] Память без GC и арены</a>
+                <a class="xref-pill" href="08-tensors-ml.html">[08] Тензоры (как NumPy/PyTorch)</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [11] // Ошибки и диагностика</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [11] ОШИБКИ И ДИАГНОСТИКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [11] // DIAGNOSTIC ENGINE &amp; ERROR REFERENCE</div>
+            <h2>Ошибки и диагностика (<code class="inl">DiagnosticEngine</code>)</h2>
+        </div>
+
+        <p class="text">
+            Встроенная подсистема <strong>DiagnosticEngine</strong> перехватывает ошибки на этапах лексического анализа, парсинга, семантической проверки и кодогенерации. Каждое сообщение указывает точный файл, строку, столбец, исходную строку кода и визуальный маркер <code class="inl">^^^^^</code> прямо под проблемным выражением.
+        </p>
+
+        <div class="diag-box">
+            <div class="diag-bar">ФОРМАТ ДИАГНОСТИКИ // DIAGNOSTIC ENGINE</div>
+            <pre>Error[E00X] at &lt;file&gt;:&lt;line&gt;:&lt;col&gt;: &lt;message&gt;
+ &lt;line&gt; | &lt;исходная строка кода&gt;
+        |     ^^^^^</pre>
+        </div>
+
+        <p class="text">
+            Чтобы быстро проверить код на ошибки без полной сборки бинарника и линковки, используйте команду <code class="inl">f1ux check &lt;file.f1x&gt;</code>.
+        </p>
+
+        <!-- СВОДНАЯ ТАБЛИЦА КОДОВ -->
+        <h3 class="sub-h">11.1. Справочник кодов ошибок</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>КОД</th>
+                    <th>ЭТАП КОМПИЛЯТОРА</th>
+                    <th>ТИПИЧНАЯ ПРИЧИНА</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">E001</code></td>
+                    <td>Lexer / Parser</td>
+                    <td>Нарушение отступов (не кратно 4 пробелам или смешение с табами), пропущенное <code class="inl">:</code>, неожиданный токен, ожидание имени типа.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">E002</code></td>
+                    <td>Tensor Sema / Codegen</td>
+                    <td>Несовпадение размерностей при матричном умножении <code class="inl">@</code> или операциях над <code class="inl">tensor[T, D1, D2]</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">E003</code></td>
+                    <td>Semantic / Type Checker</td>
+                    <td>Неверный тип в выражении, неисчерпывающий <code class="inl">match</code> по <code class="inl">enum</code>, неизвестный вариант <code class="inl">enum</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">E004</code></td>
+                    <td>Symbol Resolution</td>
+                    <td>Обращение к необъявленной переменной, неизвестному символу или несуществующей выходной переменной в <code class="inl">asm</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- E001 -->
+        <h3 class="sub-h">11.2. Error[E001] — Синтаксические ошибки и отступы</h3>
+        <p class="text">
+            Возникает при нарушении грамматики, пропущенном двоеточии после заголовка функции/цикла, неверном имени типа или ошибке отступа (<code class="inl">INDENT/DEDENT</code>). Подробнее о правилах отступов см. в <a class="doc-link" href="02-types.html">Главе 02</a>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>bad_syntax.f1x (ошибка: пропущен тип и неверный отступ)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn add(a: i32, b: ) -> i32:
+    return a + b</pre>
+        </div>
+
+        <div class="diag-box">
+            <div class="diag-bar">ВЫВОД КОМПИЛЯТОРА // f1ux check bad_syntax.f1x</div>
+            <pre>Error[E001] at bad_syntax.f1x:1:19: Expected type name
+ 1 | fn add(a: i32, b: ) -> i32:
+   |                   ^</pre>
+        </div>
+
+        <p class="text"><strong>Как исправить:</strong> укажите тип параметра <code class="inl">b: i32</code> и соблюдайте ровные отступы по 4 пробела.</p>
+
+        <!-- E002 -->
+        <h3 class="sub-h">11.3. Error[E002] — Несовпадение размерностей тензоров</h3>
+        <p class="text">
+            При матричном умножении <code class="inl">A @ B</code> количество столбцов левой матрицы обязано совпадать с количеством строк правой (<code class="inl">[M, K] @ [K, N] -> [M, N]</code>). Компилятор проверяет это статически до запуска программы. Подробнее о тензорах см. в <a class="doc-link" href="08-tensors-ml.html">Главе 08</a>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>bad_shape.f1x (ошибка: 64 != 32 в '@')</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main():
+    let x: tensor[f32, 16, 64] = ml.randn([16, 64])
+    let w: tensor[f32, 32, 10] = ml.randn([32, 10])
+    let out = x @ w
+    print(out[0, 0])</pre>
+        </div>
+
+        <div class="diag-box">
+            <div class="diag-bar">ВЫВОД КОМПИЛЯТОРА // f1ux check bad_shape.f1x</div>
+            <pre>Error[E002] at bad_shape.f1x:6:17: Shape mismatch in '@': left is [16, 64], right is [32, 10] (64 != 32)
+ 6 |     let out = x @ w
+   |                 ^</pre>
+        </div>
+
+        <p class="text"><strong>Как исправить:</strong> согласуйте внутреннюю размерность: <code class="inl">let w: tensor[f32, 64, 10] = ml.randn([64, 10])</code>.</p>
+
+        <!-- E003 -->
+        <h3 class="sub-h">11.4. Error[E003] — Ошибки типов и неисчерпывающий match</h3>
+        <p class="text">
+            Код <code class="inl">E003</code> сигнализирует о нарушении правил типизации. Самый частый случай — конструкция <code class="inl">match</code> для <code class="inl">enum</code>, в которой забыт один из вариантов и отсутствует ветка по умолчанию <code class="inl">_:</code>.
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>bad_match.f1x (ошибка: не обработан вариант Quit)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>enum Event:
+    Quit
+    KeyPress(code: i32)
+
+fn handle(ev: Event):
+    match ev:
+        KeyPress(code):
+            print("Key:", code)</pre>
+        </div>
+
+        <div class="diag-box">
+            <div class="diag-bar">ВЫВОД КОМПИЛЯТОРА // f1ux check bad_match.f1x</div>
+            <pre>Error[E003] at bad_match.f1x:6:1: Non-exhaustive match on enum 'Event': missing variant 'Quit'
+ 6 |     match ev:
+   | ^^^^^</pre>
+        </div>
+
+        <p class="text"><strong>Как исправить:</strong> добавьте ветку <code class="inl">Quit:</code> или универсальную ветку <code class="inl">_:</code> в конец <code class="inl">match</code>.</p>
+
+        <!-- E004 -->
+        <h3 class="sub-h">11.5. Error[E004] — Необъявленный символ или переменная</h3>
+        <p class="text">
+            Код <code class="inl">E004</code> возникает при ссылке на переменную, которая не была объявлена в текущей области видимости (например, опечатка в имени или выходная переменная в инлайн-ассемблере <code class="inl">asm</code> без предварительного <code class="inl">let</code>).
+        </p>
+
+        <div class="code-box">
+            <div class="code-bar"><span>bad_asm_var.f1x (ошибка: переменная hi не объявлена)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>fn main():
+    let lo: u32 = 0
+    asm("rdtsc" : "=a"(lo), "=d"(hi))</pre>
+        </div>
+
+        <div class="diag-box">
+            <div class="diag-bar">ВЫВОД КОМПИЛЯТОРА // f1ux check bad_asm_var.f1x</div>
+            <pre>Error[E004] at bad_asm_var.f1x:3:1: Undeclared asm output variable 'hi'
+ 3 |     asm("rdtsc" : "=a"(lo), "=d"(hi))
+   | ^</pre>
+        </div>
+
+        <!-- РАБОЧИЙ ПРИМЕР -->
+        <h3 class="sub-h">11.6. Живой запускаемый пример: чистый код без ошибок <span class="run-tag">f1ux run diag_ok.f1x</span></h3>
+        <div class="code-box">
+            <div class="code-bar"><span>diag_ok.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>enum Status:
+    Ok(code: i32)
+    Failed
+
+fn check_status(s: Status):
+    match s:
+        Ok(code):
+            print("Status OK:", code)
+        Failed:
+            print("Status FAILED")
+
+fn main():
+    let s = Status.Ok(200)
+    check_status(s)</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="02-types.html">[02] Отступы и типы (E001)</a>
+                <a class="xref-pill" href="08-tensors-ml.html">[08] Тензоры и формы (E002)</a>
+                <a class="xref-pill" href="13-from-cpp.html">[13] Enum, match и asm</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

@@ -270,7 +270,7 @@ fn main():
         <!-- РАЗДЕЛ 6.5 -->
         <h3 class="sub-h">6.5. Ручное управление кучей и низкоуровневые операции (<code class="inl">mem</code>)</h3>
         <p class="text">
-            Когда размер буфера заранее неизвестен и время его жизни не привязано к кадру или арене (например, загрузка большой 3D-модели или динамический буфер сетевых пакетов), модуль <code class="inl">mem</code> предоставляет прямые функции управления системной кучей с поддержкой выравнивания:
+            Когда размер буфера заранее неизвестен и время его жизни не привязано к кадру или арене (например, загрузка большой 3D-модели или динамический буфер сетевых пакетов), модуль <code class="inl">mem</code> предоставляет прямые функции управления системной кучей с поддержкой выравнивания. Выделенный из арены или кучи буфер <code class="inl">ptr[T]</code> можно обернуть в безопасный <code class="inl">slice[T]</code> с помощью <code class="inl">slice.from_raw</code> (см. <a class="doc-link" href="07-arrays-math.html">Главу 07: Массивы и срезы</a>) или передать напрямую во внешнюю C/C++ функцию (см. <a class="doc-link" href="10-ffi-build.html">Главу 10: FFI и C ABI</a>).
         </p>
 
         <table>
@@ -326,6 +326,15 @@ fn main():
     # Обязательно освобождаем память при завершении
     mem.free(weights)
     weights = null</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="07-arrays-math.html">[07] Массивы и slice.from_raw</a>
+                <a class="xref-pill" href="10-ffi-build.html">[10] Передача арен и ptr[T] в C FFI</a>
+                <a class="xref-pill" href="13-from-cpp.html">[13] Память для C++ / Rust-разработчика</a>
+            </div>
         </div>
 
         <!-- Навигация PREV / INDEX / NEXT -->

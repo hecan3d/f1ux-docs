@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX [13] // F1ux для C++ / Rust-разработчика</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [13] F1UX ДЛЯ C++ / RUST-РАЗРАБОТЧИКА</span></div>
+        <div>SPECIFICATION: <span class="hl">V1.1-X86_64</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">CHAPTER [13] // BRIDGE GUIDE: C++ / RUST → F1UX</div>
+            <h2>F1ux для C++ / Rust-разработчика</h2>
+        </div>
+
+        <p class="text">
+            Если вы пишете на <strong>C++</strong> или <strong>Rust</strong>, в F1ux вы сразу почувствуете себя дома: прямая генерация кода под <strong>x86-64</strong>, плоская раскладка <code class="inl">struct</code> с атрибутами <code class="inl">@align(32)</code> / <code class="inl">@packed</code>, сырые указатели <code class="inl">ptr[T]</code>, размеченные <code class="inl">enum</code> + <code class="inl">match</code>, детерминированный <code class="inl">defer</code>, GNU-style <code class="inl">asm</code> и нулевая прослойка при вызове C ABI.
+        </p>
+
+        <h3 class="sub-h">13.1. Память и системные примитивы: C++ / Rust vs F1ux</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>МЕХАНИЗМ</th>
+                    <th>C++ / RUST</th>
+                    <th>F1UX</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Доступ по указателю</td>
+                    <td><code class="inl">p-&gt;field</code> (C++)</td>
+                    <td><code class="inl">p.field</code> (единая точка для значений и <code class="inl">ptr[T]</code>)</td>
+                </tr>
+                <tr>
+                    <td>Динамическая память</td>
+                    <td><code class="inl">new/delete</code>, <code class="inl">Box/Vec</code></td>
+                    <td>Линейные арены <code class="inl">mem.Arena</code> + <code class="inl">mem.alloc[T]</code></td>
+                </tr>
+                <tr>
+                    <td>Срез буфера</td>
+                    <td><code class="inl">std::span&lt;T&gt;</code> / <code class="inl">&amp;[T]</code></td>
+                    <td><code class="inl">slice[T]</code> (16 байт: <code class="inl">{ ptr, len }</code>)</td>
+                </tr>
+                <tr>
+                    <td>Очистка ресурсов</td>
+                    <td>RAII / <code class="inl">Drop</code></td>
+                    <td><code class="inl">defer stmt</code> (LIFO-выполнение при выходе из блока)</td>
+                </tr>
+                <tr>
+                    <td>Алгебраические типы</td>
+                    <td><code class="inl">std::variant</code> / <code class="inl">enum</code></td>
+                    <td><code class="inl">enum</code> + исчерпывающий <code class="inl">match</code></td>
+                </tr>
+                <tr>
+                    <td>Многопоточность и атомики</td>
+                    <td><code class="inl">std::thread</code>, <code class="inl">std::atomic</code></td>
+                    <td><code class="inl">thread.spawn</code>, <code class="inl">atomic_add</code>, <code class="inl">atomic_cas</code></td>
+                </tr>
+                <tr>
+                    <td>Низкий уровень</td>
+                    <td><code class="inl">asm volatile(...)</code></td>
+                    <td><code class="inl">asm("rdtsc" : "=a"(lo), "=d"(hi))</code>, <code class="inl">--freestanding</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">13.2. Что в F1ux проще (и чего здесь намеренно нет)</h3>
+        <ul class="tech-list">
+            <li>
+                <strong>[01] НЕТ ЗАГОЛОВОЧНОГО АДА И ПРЕПРОЦЕССОРА:</strong> Нет <code class="inl">#include</code>, макросов и SFINAE. Модули подключаются через <code class="inl">import</code>, а внешние C-библиотеки описываются чистым блоком <code class="inl">extern "lib":</code> в файле <code class="inl">.f1xh</code> (<a class="doc-link" href="10-ffi-build.html">Глава 10</a>).
+            </li>
+            <li>
+                <strong>[02] НЕТ КЛАССОВ, НАСЛЕДОВАНИЯ И ИСКЛЮЧЕНИЙ:</strong> Вместо ООП-иерархий используются плоские <code class="inl">struct</code>, функции и <code class="inl">enum</code> + <code class="inl">match</code>. Нет скрытых <code class="inl">vtable</code> и таблицы раскрутки стека (unwinding).
+            </li>
+            <li>
+                <strong>[03] АРЕНЫ ВМЕСТО BORROW CHECKER:</strong> Вместо борьбы с лайфтаймами <code class="inl">'a</code> при построении графов и игровых кадров, вы выделяете временные объекты в <code class="inl">mem.Arena</code> и сбрасываете её за одну инструкцию <code class="inl">arena.reset()</code> (<a class="doc-link" href="06-memory.html">Глава 06</a>).
+            </li>
+        </ul>
+
+        <h3 class="sub-h">13.3. Живой системный пример: Arena + defer + enum/match <span class="run-tag">f1ux run cpp_bridge.f1x</span></h3>
+        <div class="code-box">
+            <div class="code-bar"><span>cpp_bridge.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+struct Packet:
+    id: i32
+    payload: f32
+
+enum ParseResult:
+    Empty
+    PacketOk(id: i32, val: f32)
+
+fn inspect(res: ParseResult):
+    match res:
+        Empty:
+            print("No packet")
+        PacketOk(id, val):
+            print("Packet #", id, "payload =", val)
+
+fn main():
+    let arena = mem.arena_create(4096)
+    defer arena.destroy()              # гарантированно освободится при выходе из main
+
+    let p: ptr[Packet] = arena.alloc[Packet](1)
+    p.id = 7                           # точка вместо '-&gt;' даже для ptr[Packet]
+    p.payload = 3.5_f32
+
+    inspect(ParseResult.PacketOk(p.id, p.payload))</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// СМЕЖНЫЕ РАЗДЕЛЫ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="06-memory.html">[06] Структуры и mem.Arena</a>
+                <a class="xref-pill" href="10-ffi-build.html">[10] C ABI и .f1xh</a>
+                <a class="xref-pill" href="11-diagnostics.html">[11] Диагностика ошибок</a>
+            </div>
+        </div>
+
+        <div id="pager-container"></div>
+    </div>
+</main>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>
