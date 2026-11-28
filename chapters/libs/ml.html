@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека ml</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / ML</span></div>
+        <div>MODULE: <span class="hl">import ml</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT ML</div>
+            <h2>Библиотека <code class="inl">ml</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">ml</code> предоставляет тензорные операции с проверкой размерностей (<code class="inl">E002</code>), автовыбором ускорителя (CUDA / ROCm / CPU AVX2+FMA / SSE2), загрузкой <code class="inl">.safetensors</code>, GGUF-квантованием (<code class="inl">Q8_0</code>, <code class="inl">Q4_K</code>, <code class="inl">Q6_K</code>), примитивами трансформеров и BPE-токенизатором.
+        </p>
+
+        <h3 class="sub-h">Основные группы функций</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ГРУППА</th>
+                    <th>ФУНКЦИИ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Инициализация и устройство</td>
+                    <td><code class="inl">ml.zeros([d0, d1])</code>, <code class="inl">ml.randn([d0, d1])</code>, <code class="inl">ml.has_cuda()</code>, <code class="inl">ml.has_rocm()</code>, <code class="inl">ml.set_device("auto"|"cuda"|"rocm"|"cpu")</code>, <code class="inl">ml.device() -&gt; str</code></td>
+                </tr>
+                <tr>
+                    <td>Алгебра и активации</td>
+                    <td><code class="inl">a @ b</code>, <code class="inl">ml.add(a, b)</code>, <code class="inl">mul(a, b)</code>, <code class="inl">scale(a, s)</code>, <code class="inl">transpose(a)</code>, <code class="inl">reshape_2d(a, r, c)</code>, <code class="inl">silu(a)</code>, <code class="inl">relu(a)</code>, <code class="inl">softmax(a)</code>, <code class="inl">argmax(a) -&gt; i64</code></td>
+                </tr>
+                <tr>
+                    <td>LLM / Qwen</td>
+                    <td><code class="inl">ml.embedding(table, id)</code>, <code class="inl">rms_norm(x, w, eps)</code>, <code class="inl">rope(x, pos, theta)</code>, <code class="inl">rope_neox(x, pos, theta)</code>, <code class="inl">kv_cache_update(cache, pos, vec)</code>, <code class="inl">attention_step(q, k_cache, v_cache, pos, n_q, n_kv, head_dim)</code></td>
+                </tr>
+                <tr>
+                    <td>Веса и токенизатор</td>
+                    <td><code class="inl">ml.load_safetensors(path, name)</code>, <code class="inl">dequant_q8_0/q4_k/q6_k(raw, rows, cols)</code>, <code class="inl">matmul_q8_0/q4_k/q6_k(a, w_q, out)</code>, <code class="inl">tokenizer_load(path)</code>, <code class="inl">tokenizer_encode(tok, text, ar)</code>, <code class="inl">tokenizer_decode(tok, id)</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_ml_demo.f1x <span class="run-tag">// f1ux run lib_ml_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import ml
+
+fn main() -> i32:
+    ml.set_device("auto")
+    let a = ml.randn([2, 4])
+    let b = ml.randn([4, 3])
+    let c = ml.silu(a @ b)
+    print("Device:", ml.device(), "c[0][0]:", c[0][0])
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../08-tensors-ml.html">[08] Тензоры и туториал LLM / Qwen</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

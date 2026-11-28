@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека net</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / NET</span></div>
+        <div>MODULE: <span class="hl">import net</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT NET</div>
+            <h2>Библиотека <code class="inl">net</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">net</code> включает TCP-сокеты и высокоуровневый HTTPS-клиент. При ошибке сетевые функции возвращают <code class="inl">false</code> (или <code class="inl">-1</code> / пустую строку), а причина доступна в <code class="inl">net.last_error()</code>.
+        </p>
+
+        <h3 class="sub-h">HTTPS и TCP-сокеты</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">net.http_get(url: str, ar: ptr[Arena]) -&gt; str</code></td>
+                    <td>Выполняет HTTP/HTTPS GET (жёсткий лимит <strong>16 MB</strong>; на Linux/macOS использует <code class="inl">curl</code> через <code class="inl">execvp</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">net.download_file(url: str, dest_path: str) -&gt; bool</code></td>
+                    <td>Скачивает файл во временный <code class="inl">.part</code> и атомарно переименовывает в <code class="inl">dest_path</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">net.tcp_connect(host: str, port: i32) -&gt; i64</code></td>
+                    <td>Подключается к TCP-серверу.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">net.tcp_listen(port: i32) -&gt; i64</code> / <code class="inl">tcp_accept(srv: i64) -&gt; i64</code></td>
+                    <td>Открывает серверный сокет и принимает входящие соединения.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">net.send(sock, data: slice[u8]) -&gt; i32</code> / <code class="inl">recv(sock, buf: slice[u8]) -&gt; i32</code></td>
+                    <td>Отправка и приём байтов.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">net.close(sock: i64)</code> / <code class="inl">net.last_error() -&gt; str</code></td>
+                    <td>Закрытие сокета и текст последней ошибки.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_net_demo.f1x <span class="run-tag">// f1ux run lib_net_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+import net
+
+fn main() -> i32:
+    let ar = mem.arena_create(65536)
+    defer ar.destroy()
+
+    let body = net.http_get("https://raw.githubusercontent.com/hecan3d/f1ux/main/docs/llms.txt", ar)
+    if body.len == 0:
+        print("HTTP error:", net.last_error())
+        return 1
+    print("Downloaded bytes:", body.len)
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="archive.html">archive.html</a>
+                <a class="xref-pill" href="io.html">io.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

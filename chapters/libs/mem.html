@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека mem</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / MEM</span></div>
+        <div>MODULE: <span class="hl">import mem</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT MEM</div>
+            <h2>Библиотека <code class="inl">mem</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">mem</code> отвечает за линейные арены памяти и низкоуровневое управление буферами без сборщика мусора. Арены выделяют память за счёт простого сдвига указателя смещения (<code class="inl">O(1)</code>), автоматически выравнивая данные под SIMD.
+        </p>
+
+        <h3 class="sub-h">Функции и методы арен</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">mem.arena_create(bytes: i64) -&gt; ptr[Arena]</code></td>
+                    <td>Создаёт линейную арену заданной начальной ёмкости в байтах.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ar.alloc[T](count: i64) -&gt; ptr[T]</code></td>
+                    <td>Выделяет место под <code class="inl">count</code> элементов типа <code class="inl">T</code> (с выравниванием по 32 байта и обнулением).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ar.used() -&gt; i64</code></td>
+                    <td>Возвращает количество уже занятых байт внутри арены.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ar.reset()</code></td>
+                    <td>Сбрасывает смещение арены в <code class="inl">0</code> без возврата памяти ОС. Все ранее выданные <code class="inl">ptr[T]</code> и <code class="inl">slice[T]</code> становятся недействительными.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">ar.destroy()</code></td>
+                    <td>Полностью освобождает память арены и возвращает её операционной системе.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_mem_demo.f1x <span class="run-tag">// f1ux run lib_mem_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import mem
+
+fn main() -> i32:
+    let ar = mem.arena_create(8192)
+    defer ar.destroy()
+
+    let buf = ar.alloc[i32](16)
+    buf[0] = 42
+    print("buf[0]:", buf[0], "used bytes:", ar.used())
+    ar.reset()
+    print("after reset used:", ar.used())
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../06-memory.html">[06] Структуры и арены памяти</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

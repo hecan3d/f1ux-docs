@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека math</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / MATH</span></div>
+        <div>MODULE: <span class="hl">import math</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT MATH</div>
+            <h2>Библиотека <code class="inl">math</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">math</code> содержит скалярную математику (доступную также в <code class="inl">comptime const</code>) и линейную алгебру для встроенных векторных типов <code class="inl">vec2</code>, <code class="inl">vec3</code>, <code class="inl">vec4</code>.
+        </p>
+
+        <h3 class="sub-h">Скалярные и векторные функции</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">math.abs(x)</code>, <code class="inl">min(a, b)</code>, <code class="inl">max(a, b)</code>, <code class="inl">clamp(x, lo, hi)</code></td>
+                    <td>Модуль числа, минимум, максимум и ограничение в диапазоне.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">math.sqrt(x)</code>, <code class="inl">floor(x)</code>, <code class="inl">ceil(x)</code></td>
+                    <td>Квадратный корень и округление вниз/вверх.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">math.sin(x)</code>, <code class="inl">cos(x)</code>, <code class="inl">tan(x)</code></td>
+                    <td>Тригонометрия (аргумент в радианах).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">math.dot(a, b) -&gt; f32</code></td>
+                    <td>Скалярное произведение <code class="inl">vec2</code> / <code class="inl">vec3</code> / <code class="inl">vec4</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">math.cross(a: vec3, b: vec3) -&gt; vec3</code></td>
+                    <td>Векторное произведение в 3D.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">math.length(v) -&gt; f32</code>, <code class="inl">length_sq(v) -&gt; f32</code>, <code class="inl">normalize(v)</code></td>
+                    <td>Длина вектора, квадрат длины и нормализация в единичный вектор.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_math_demo.f1x <span class="run-tag">// f1ux run lib_math_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import math
+
+fn main() -> i32:
+    let a = vec3(3.0, 4.0, 0.0)
+    let len = math.length(a)
+    let n = math.normalize(a)
+    let d = math.dot(n, vec3(1.0, 0.0, 0.0))
+    print("len:", len, "dot:", d, "sqrt(16):", math.sqrt(16.0))
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../07-arrays-math.html">[07] Массивы и векторы</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

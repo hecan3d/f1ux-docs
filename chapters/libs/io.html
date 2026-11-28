@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека io</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / IO</span></div>
+        <div>MODULE: <span class="hl">import io</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT IO</div>
+            <h2>Библиотека <code class="inl">io</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">io</code> объединяет гибридный консольный ввод (построчный и токенный), операции с файлами и каталогами, безопасное удаление деревьев и вычисление SHA-256. При ошибках причина сохраняется в <code class="inl">io.last_error()</code>.
+        </p>
+
+        <h3 class="sub-h">Терминальный ввод</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">io.input([prompt: str]) -&gt; str</code></td>
+                    <td>Читает целую строку до <code class="inl">\n</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_word([prompt: str]) -&gt; str</code></td>
+                    <td>Читает следующее слово (токен до пробела).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_i32([prompt])</code> / <code class="inl">io.input_i64([prompt])</code></td>
+                    <td>Читает следующий токен как целое число.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.input_f32([prompt])</code> / <code class="inl">io.input_f64([prompt])</code></td>
+                    <td>Читает следующий токен как число с плавающей точкой.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.has_next() -&gt; bool</code></td>
+                    <td>Возвращает <code class="inl">true</code>, если в <code class="inl">stdin</code> ещё остались непрочитанные токены.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Файлы, каталоги и хэши</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">io.read_file(path: str, ar: ptr[Arena]) -&gt; slice[u8]</code></td>
+                    <td>Читает весь файл целиком в арену.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.write_file(path: str, data: slice[u8]) -&gt; bool</code></td>
+                    <td>Записывает байтовый срез в файл.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.file_exists(path: str) -&gt; bool</code> / <code class="inl">io.is_dir(path: str) -&gt; bool</code></td>
+                    <td>Проверяет существование файла или каталога.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.mkdir(path: str) -&gt; bool</code></td>
+                    <td>Рекурсивно создаёт каталог и родительские папки.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove(path: str) -&gt; bool</code></td>
+                    <td>Удаляет файл или пустой каталог.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove_tree(rel_path: str) -&gt; bool</code></td>
+                    <td>Рекурсивно удаляет дерево (разрешены только относительные пути внутри рабочего каталога).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.remove_tree_in(root_dir: str, path: str) -&gt; bool</code></td>
+                    <td>Удаляет <code class="inl">path</code> только если он строго находится внутри <code class="inl">root_dir</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.copy_file(src: str, dst: str) -&gt; bool</code></td>
+                    <td>Копирует файл.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.list_dir(path: str, ar: ptr[Arena]) -&gt; slice[str]</code></td>
+                    <td>Возвращает список имён в каталоге.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.sha256(path: str, ar: ptr[Arena]) -&gt; str</code></td>
+                    <td>Вычисляет SHA-256 файла (64 hex-символа). Для строки: <code class="inl">io.sha256_str(data, ar)</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">io.last_error() -&gt; str</code></td>
+                    <td>Текстовое описание последней ошибки.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_io_demo.f1x <span class="run-tag">// f1ux run lib_io_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import io
+import mem
+
+fn main() -> i32:
+    let ar = mem.arena_create(16384)
+    defer ar.destroy()
+
+    let h = io.sha256_str("f1ux-io", ar)
+    print("SHA256:", h)
+    if io.mkdir("tmp_io_lib"):
+        let list = io.list_dir("tmp_io_lib", ar)
+        print("Entries:", list.len)
+        io.remove_tree("tmp_io_lib")
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="net.html">net.html</a>
+                <a class="xref-pill" href="archive.html">archive.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

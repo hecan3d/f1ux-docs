@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека gfx</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / GFX</span></div>
+        <div>MODULE: <span class="hl">import gfx</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT GFX</div>
+            <h2>Библиотека <code class="inl">gfx</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">gfx</code> реализует кроссплатформенное окно и аппаратно-ускоренный батч-рендеринг (D3D11 на Windows, OpenGL на Linux/macOS).
+        </p>
+
+        <h3 class="sub-h">Окно, рисование и цвета</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>API</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">gfx.Window(title: str, w: i32, h: i32)</code></td>
+                    <td>Открывает окно и инициализирует графический контекст.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.is_open() -&gt; bool</code>, <code class="inl">win.clear(color)</code>, <code class="inl">win.present()</code>, <code class="inl">win.close()</code></td>
+                    <td>Обработка событий ОС, очистка экрана, вывод батча на GPU и закрытие.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.draw_rect(x, y, w, h, color, radius=0.0)</code></td>
+                    <td>Рисует прямоугольник (со скруглением или без). Также: <code class="inl">draw_circle</code>, <code class="inl">draw_line</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.text(s, x, y, size=18.0, color=gfx.Color.White)</code></td>
+                    <td>Отрисовка текста UTF-8.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">win.delta_time() -&gt; f32</code>, <code class="inl">win.fps() -&gt; i32</code>, <code class="inl">win.width()</code>, <code class="inl">win.height()</code></td>
+                    <td>Время кадра, FPS и текущие размеры окна.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">gfx.rgb(r, g, b)</code>, <code class="inl">rgba(r, g, b, a)</code>, <code class="inl">gfx.Color.*</code></td>
+                    <td>Конструкторы цветов и готовые константы (<code class="inl">Black</code>, <code class="inl">White</code>, <code class="inl">Orange</code>, <code class="inl">Cyan</code> и др.).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_gfx_demo.f1x <span class="run-tag">// f1ux run lib_gfx_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+
+fn main() -> i32:
+    let win = gfx.Window("GFX LIB", 640, 360)
+    defer win.close()
+
+    while win.is_open():
+        win.clear(gfx.rgb(12, 14, 18))
+        win.draw_rect(40.0, 40.0, 120.0, 60.0, gfx.Color.Orange, radius = 6.0)
+        win.text("F1ux GFX", 40.0, 120.0, 20.0, gfx.Color.White)
+        win.present()
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../09-graphics-io.html">[09] Графика, UI, ввод и звук</a>
+                <a class="xref-pill" href="input.html">input.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

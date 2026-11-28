@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека audio</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / AUDIO</span></div>
+        <div>MODULE: <span class="hl">import audio</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT AUDIO</div>
+            <h2>Библиотека <code class="inl">audio</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">audio</code> зарезервирован в языке для аудиоподсистемы (в т.ч. компилятор отклоняет <code class="inl">import audio</code> в режиме <code class="inl">--kernel-mode</code> с <code class="inl">KernelModeError</code>). В текущей сборке рантайма <code class="inl">v1.1</code> высокоуровневые функции воспроизведения находятся в разработке; для воспроизведения звука сейчас можно подключать внешнюю C-библиотеку через <code class="inl">extern</code> (см. <a class="doc-link" href="../10-ffi-build.html">Главу 10: FFI</a>).
+        </p>
+
+        <h3 class="sub-h">Статус модуля в v1.1</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ВОЗМОЖНОСТЬ</th>
+                    <th>СТАТУС</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">import audio</code></td>
+                    <td>Распознаётся компилятором, запрещён в <code class="inl">--kernel-mode</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">audio.load</code> / <code class="inl">audio.play</code></td>
+                    <td>Планируемый API (в текущей версии <code class="inl">v1.1</code> ещё не подключён в кодогенераторе).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример импорта</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_audio_demo.f1x <span class="run-tag">// f1ux check lib_audio_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import audio
+
+fn main() -> i32:
+    print("audio module imported")
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../09-graphics-io.html">[09] Графика, UI, ввод и звук</a>
+                <a class="xref-pill" href="../10-ffi-build.html">[10] Внешние C-библиотеки (FFI)</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

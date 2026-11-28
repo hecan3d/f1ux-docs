@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека thread</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / THREAD</span></div>
+        <div>MODULE: <span class="hl">import thread</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT THREAD</div>
+            <h2>Библиотека <code class="inl">thread</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">thread</code> предоставляет нативные потоки ОС, мьютексы и утилиты синхронизации. Для счётчиков без блокировок удобно сочетать с <code class="inl">atomic_add</code> / <code class="inl">atomic_cas</code>.
+        </p>
+
+        <h3 class="sub-h">Функции</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">thread.spawn(fn_ptr, arg: ptr[u8]) -&gt; ptr[void]</code></td>
+                    <td>Запускает поток, передавая <code class="inl">arg</code> в функцию <code class="inl">fn(arg: ptr[u8])</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">thread.join(t: ptr[void])</code></td>
+                    <td>Ожидает завершения потока.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">thread.cpu_count() -&gt; i32</code></td>
+                    <td>Возвращает количество логических ядер CPU.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">thread.sleep_ms(ms: i32)</code></td>
+                    <td>Приостанавливает текущий поток на <code class="inl">ms</code> миллисекунд.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">thread.mutex_create() -&gt; ptr[void]</code></td>
+                    <td>Создаёт мьютекс.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">thread.mutex_lock(m)</code> / <code class="inl">mutex_unlock(m)</code> / <code class="inl">mutex_destroy(m)</code></td>
+                    <td>Блокировка, разблокировка и освобождение мьютекса.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_thread_demo.f1x <span class="run-tag">// f1ux run lib_thread_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import thread
+
+fn job(arg: ptr[u8]):
+    let cnt = arg as ptr[i64]
+    atomic_add(cnt, 10)
+
+fn main() -> i32:
+    let total: i64 = 0
+    let t = thread.spawn(job, &amp;total as ptr[u8])
+    thread.join(t)
+    print("Cores:", thread.cpu_count(), "Total:", atomic_load(&amp;total))
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../14-systems.html">[14] Атомики и системные фичи</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

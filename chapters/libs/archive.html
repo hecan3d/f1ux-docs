@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека archive</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / ARCHIVE</span></div>
+        <div>MODULE: <span class="hl">import archive</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT ARCHIVE</div>
+            <h2>Библиотека <code class="inl">archive</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">archive</code> упаковывает и распаковывает <code class="inl">.zip</code> и <code class="inl">.tar.gz</code> без запуска shell (через <code class="inl">tar</code>). При распаковке действует строгая проверка: разрешены только обычные файлы (<code class="inl">-</code>) и каталоги (<code class="inl">d</code>), блокируются симлинки, <strong>Zip Slip</strong> (<code class="inl">../</code>) и zip-бомбы.
+        </p>
+
+        <h3 class="sub-h">Функции</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">archive.pack(src_dir: str, archive_path: str) -&gt; bool</code></td>
+                    <td>Упаковывает каталог <code class="inl">src_dir</code> в <code class="inl">.zip</code> или <code class="inl">.tar.gz</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">archive.extract(archive_path: str, dest_dir: str) -&gt; bool</code></td>
+                    <td>Безопасно распаковывает архив в <code class="inl">dest_dir</code>.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">archive.last_error() -&gt; str</code></td>
+                    <td>Возвращает причину ошибки при возврате <code class="inl">false</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_archive_demo.f1x <span class="run-tag">// f1ux run lib_archive_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import archive
+import io
+
+fn main() -> i32:
+    io.mkdir("tmp_arch/src")
+    if not archive.pack("tmp_arch/src", "tmp_arch/out.zip"):
+        print("Pack error:", archive.last_error())
+        return 1
+    if not archive.extract("tmp_arch/out.zip", "tmp_arch/unpacked"):
+        print("Extract error:", archive.last_error())
+        return 1
+    io.remove_tree("tmp_arch")
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="net.html">net.html</a>
+                <a class="xref-pill" href="io.html">io.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

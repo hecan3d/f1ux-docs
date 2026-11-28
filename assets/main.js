@@ -150,7 +150,19 @@ const F1UX_SEARCH_INDEX = [
 
     { key: 'gfx.Window win.draw_rect win.text win.present input.key_down input.mouse_pos audio.play', file: '09-graphics-io.html', title: 'gfx.Window / input.* / audio.*', sub: '2D/3D GPU-батчинг, Immediate UI, клавиатура, мышь и звук' },
     { key: 'cookbook 2d game mini pip ml chat', file: '16-cookbooks.html', title: 'Мини-проекты за 5 минут (Cookbooks)', sub: '2D-игра, мини-pip (net+sha256+archive) и ML-чат' },
-    { key: 'быстрый старт новичок beginner синтаксис основы шпаргалка чеклист fn let const ptr reset', file: '17-beginners.html', title: 'Быстрый старт: синтаксис, основы и шпаргалка', sub: 'Установка, первая программа, &/ptr[T], частые ошибки и чеклист' }
+    { key: 'быстрый старт новичок beginner синтаксис основы шпаргалка чеклист fn let const ptr reset', file: '17-beginners.html', title: 'Быстрый старт: синтаксис, основы и шпаргалка', sub: 'Установка, первая программа, &/ptr[T], частые ошибки и чеклист' },
+    { key: 'lib mem arena_create alloc reset destroy', file: 'libs/mem.html', title: 'Библиотека mem — Арены и память', sub: 'Справочник модуля mem: arena_create, alloc[T], used, reset, destroy' },
+    { key: 'lib io input input_word input_i32 read_file write_file mkdir sha256', file: 'libs/io.html', title: 'Библиотека io — Ввод и файловая система', sub: 'Справочник модуля io: терминальный ввод, ФС, remove_tree, sha256' },
+    { key: 'lib math abs min max clamp sqrt sin cos tan dot cross normalize', file: 'libs/math.html', title: 'Библиотека math — Скалярная и векторная математика', sub: 'Справочник модуля math: тригонометрия, dot, cross, length, normalize' },
+    { key: 'lib ml tensor zeros randn rms_norm rope_neox attention_step tokenizer', file: 'libs/ml.html', title: 'Библиотека ml — Тензоры, SIMD и LLM', sub: 'Справочник модуля ml: GPU/CPU, квантование GGUF, KV-кэш и токенизатор' },
+    { key: 'lib gfx Window draw_rect draw_circle draw_line text present rgb Color', file: 'libs/gfx.html', title: 'Библиотека gfx — Окно и 2D/3D графика', sub: 'Справочник модуля gfx: Window, примитивы, цвета, текст и цикл кадра' },
+    { key: 'lib input key_down key_pressed mouse_pos mouse_delta mouse_wheel Key Mouse', file: 'libs/input.html', title: 'Библиотека input — Клавиатура и мышь', sub: 'Справочник модуля input: клавиши Key.*, кнопки Mouse.* и координаты' },
+    { key: 'lib audio load play Sound', file: 'libs/audio.html', title: 'Библиотека audio — Звук', sub: 'Справочник модуля audio: загрузка и воспроизведение аудио' },
+    { key: 'lib strings contains starts_with trim split parse_i64 parse_f32', file: 'libs/strings.html', title: 'Библиотека strings — Работа со строками', sub: 'Справочник модуля strings: поиск, trim, split и парсинг чисел' },
+    { key: 'lib thread spawn join cpu_count sleep_ms mutex_create mutex_lock', file: 'libs/thread.html', title: 'Библиотека thread — Потоки и мьютексы', sub: 'Справочник модуля thread: spawn, join, cpu_count, sleep_ms и mutex' },
+    { key: 'lib net tcp_connect tcp_listen http_get download_file last_error', file: 'libs/net.html', title: 'Библиотека net — Сеть и HTTPS', sub: 'Справочник модуля net: TCP-сокеты, http_get (16 MB) и download_file' },
+    { key: 'lib archive pack extract last_error zip tar.gz', file: 'libs/archive.html', title: 'Библиотека archive — Архивы .zip и .tar.gz', sub: 'Справочник модуля archive: упаковка и безопасная распаковка' },
+    { key: 'lib os args env exit', file: 'libs/os.html', title: 'Библиотека os — Аргументы и окружение', sub: 'Справочник модуля os: os.args(), os.env(), os.exit()' }
 ];
 
 function escapeHtml(str) {
@@ -195,9 +207,10 @@ function buildSearchItems(query, chapPrefix) {
 
 function initDocs() {
     const path = window.location.pathname;
+    const isLib = path.includes('/chapters/libs/');
     const isChapter = path.includes('/chapters/');
-    const rootPrefix = isChapter ? '../' : '';
-    const chapPrefix = isChapter ? '' : 'chapters/';
+    const rootPrefix = isLib ? '../../' : (isChapter ? '../' : '');
+    const chapPrefix = isLib ? '../' : (isChapter ? '' : 'chapters/');
 
     // 1. Рендер бокового меню (Sidebar) + мгновенный поиск
     const aside = document.getElementById('sidebar');
@@ -225,7 +238,7 @@ function initDocs() {
         `;
 
         F1UX_CHAPTERS.forEach(ch => {
-            const isActive = isChapter && currentFile === ch.file;
+            const isActive = isChapter && !isLib && currentFile === ch.file;
             navHTML += `
                 <li>
                     <a href="${chapPrefix}${ch.file}" class="nav-item ${isActive ? 'active' : ''}">
@@ -317,7 +330,7 @@ function initDocs() {
 
     // 4. Рендер нижнего пейджера (PREV / INDEX / NEXT) на страницах глав
     const pagerContainer = document.getElementById('pager-container');
-    if (pagerContainer && isChapter) {
+    if (pagerContainer && isChapter && !isLib) {
         const currentFile = path.split('/').pop();
         const idx = F1UX_CHAPTERS.findIndex(c => c.file === currentFile);
         if (idx !== -1) {

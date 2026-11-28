@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека os</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / OS</span></div>
+        <div>MODULE: <span class="hl">import os</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT OS</div>
+            <h2>Библиотека <code class="inl">os</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">os</code> даёт доступ к аргументам командной строки, переменным окружения и досрочному завершению процесса.
+        </p>
+
+        <h3 class="sub-h">Функции</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>СИГНАТУРА</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">os.args() -&gt; slice[str]</code></td>
+                    <td>Возвращает срез аргументов запуска программы (включая имя бинарника в <code class="inl">[0]</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">os.env(name: str) -&gt; str</code></td>
+                    <td>Читает переменную окружения (или возвращает пустую строку, если её нет).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">os.exit(code: i32)</code></td>
+                    <td>Немедленно завершает процесс с кодом возврата <code class="inl">code</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_os_demo.f1x <span class="run-tag">// f1ux run lib_os_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import os
+
+fn main() -> i32:
+    let args = os.args()
+    let path_env = os.env("PATH")
+    print("Args count:", args.len, "PATH len:", path_env.len)
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="io.html">io.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>

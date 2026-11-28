@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1UX // Библиотека input</title>
+    <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+
+<aside id="sidebar"></aside>
+
+<main>
+    <div class="top-bar">
+        <div>PATH: <span class="hl">F1UX / [15] STDLIB / INPUT</span></div>
+        <div>MODULE: <span class="hl">import input</span></div>
+    </div>
+
+    <div class="content-wrap">
+        <div class="ch-header">
+            <div class="ch-num">STDLIB REFERENCE // IMPORT INPUT</div>
+            <h2>Библиотека <code class="inl">input</code></h2>
+        </div>
+
+        <p class="text">
+            Модуль <code class="inl">input</code> опрашивает состояние клавиатуры и мыши внутри графического цикла <code class="inl">win.is_open()</code> / <code class="inl">win.present()</code>.
+        </p>
+
+        <h3 class="sub-h">Функции ввода</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>ФУНКЦИЯ</th>
+                    <th>ОПИСАНИЕ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code class="inl">input.key_down(Key.W) -&gt; bool</code></td>
+                    <td><code class="inl">true</code>, пока клавиша удерживается.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input.key_pressed(Key.Space) -&gt; bool</code></td>
+                    <td>Импульс нажатия: <code class="inl">true</code> в кадр нажатия (и при автоповторе ОС).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input.mouse_down(btn)</code> / <code class="inl">mouse_pressed(btn) -&gt; bool</code></td>
+                    <td>Проверка кнопок мыши (<code class="inl">Mouse.Left</code>, <code class="inl">Mouse.Right</code>, <code class="inl">Mouse.Middle</code>).</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input.mouse_pos() -&gt; vec2</code></td>
+                    <td>Координаты курсора относительно клиентской области окна.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input.mouse_delta() -&gt; vec2</code></td>
+                    <td>Смещение мыши за последний кадр.</td>
+                </tr>
+                <tr>
+                    <td><code class="inl">input.mouse_wheel() -&gt; f32</code></td>
+                    <td>Прокрутка колеса мыши за кадр.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 class="sub-h">Пример использования</h3>
+        <div class="code-box">
+            <div class="code-bar"><span>lib_input_demo.f1x <span class="run-tag">// f1ux run lib_input_demo.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import gfx
+import input
+
+fn main() -> i32:
+    let win = gfx.Window("INPUT LIB", 640, 360)
+    defer win.close()
+
+    while win.is_open():
+        if input.key_pressed(Key.Escape):
+            break
+        let mp = input.mouse_pos()
+        win.clear(gfx.Color.Black)
+        win.draw_rect(mp.x, mp.y, 16.0, 16.0, gfx.Color.Cyan)
+        win.present()
+    return 0</pre>
+        </div>
+
+        <div class="xref-box">
+            <div class="xref-title">// НАВИГАЦИЯ</div>
+            <div class="xref-links">
+                <a class="xref-pill" href="../15-stdlib.html">← [15] Стандартная библиотека</a>
+                <a class="xref-pill" href="../09-graphics-io.html">[09] Графика, UI, ввод и звук</a>
+                <a class="xref-pill" href="gfx.html">gfx.html</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="../../assets/main.js"></script>
+</body>
+</html>
