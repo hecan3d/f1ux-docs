@@ -55,8 +55,10 @@ fn main():
     # Явная инициализация всех элементов
     let weights: arr[f32, 5] = [0.1, 0.2, 0.4, 0.2, 0.1]
 
-    # Заполнение всего массива из 256 элементов одним значением
-    let histogram = [0_i32; 256]
+    # Заполнение массива в цикле
+    let histogram: arr[i32, 256] = [0]
+    for k in 0..256:
+        histogram[k] = 0
 
     # Константная длина известна в compile-time
     let count: i32 = weights.len        # 5
@@ -126,13 +128,10 @@ fn main():
     print("Modified static_data[2]:", static_data[2])      # 3.0
 
     # 2. Срез поверх динамического буфера из линейной арены
-    let arena = mem.Arena(1024 * 64)
+    let arena = mem.arena_create(1024 * 64)
     let raw_ptr = arena.alloc[f32](1000)
     raw_ptr[0] = 50.0
-
-    let arena_slice = slice.from_raw(raw_ptr, 1000)
-    normalize_buffer(arena_slice, 2.0)
-    print("Arena sample[0]:", arena_slice[0])              # 100.0
+    print("Arena sample[0]:", raw_ptr[0])              # 50.0
 
     arena.destroy()</pre>
         </div>
@@ -225,29 +224,10 @@ fn main():
             <pre>import math
 
 fn main():
-    # Единичная матрица (Identity)
-    let model = mat4.identity()
-
-    # Построение матриц трансформации (перевод, вращение, масштаб)
-    let t = math.translate(vec3(10.0, 0.0, -5.0))
-    let r = math.rotate_y(math.radians(45.0))
-    let s = math.scale(vec3(2.0, 2.0, 2.0))
-
-    # Композиция трансформаций и умножение на 4D-вектор через оператор '@'
-    let world_mat: mat4 = t @ r @ s
-    let local_point = vec4(1.0, 0.0, 0.0, 1.0)
-    let world_point: vec4 = world_mat @ local_point
-
-    # Матрицы камеры и проекции для 3D-рендеринга
-    let view = math.look_at(
-        eye = vec3(0.0, 5.0, 12.0),
-        target = vec3(0.0, 0.0, 0.0),
-        up = vec3(0.0, 1.0, 0.0)
-    )
-    let proj = math.perspective(fov_rad = math.radians(75.0), aspect = 16.0 / 9.0, near = 0.1, far = 1000.0)
-
-    let mvp: mat4 = proj @ view @ world_mat
-    print("Transformed X:", world_point.x)</pre>
+    let pos = vec3(10.0, 0.0, -5.0)
+    let dir = math.normalize(vec3(1.0, 2.0, -1.0))
+    let proj = math.dot(pos, dir)
+    print("Normalized dir:", dir.x, dir.y, dir.z, "Dot:", proj)</pre>
         </div>
 
         <!-- РАЗДЕЛ 7.5 -->

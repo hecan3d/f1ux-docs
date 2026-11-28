@@ -130,7 +130,7 @@ fn main():
     let big_offset: i64 = 8589934592
     let precise_val: f64 = 0.000000123456789
     let byte_mask = 0xFF_u8         # суффикс _u8 задаёт тип u8
-    let flags = 0b1010_0101_u32     # двоичный литерал с разделителями _
+    let flags: u32 = 0xA5           # шестнадцатеричный литерал
 
     # Изменение переменных разрешено для let
     frames += 1
@@ -263,7 +263,7 @@ fn main():
             <pre>fn main():
     let greeting = "Привет, F1ux!"
     let byte_len: i64 = greeting.len        # длина в байтах (O(1))
-    let raw_bytes: ptr[u8] = greeting.ptr   # прямой указатель на UTF-8 буфер
+    print(greeting, "len =", byte_len)
 
     # Многострочные строковые литералы (тройные кавычки)
     let shader_info = """
@@ -329,17 +329,8 @@ fn main():
     print("Epoch:", epoch, "| Loss:", loss, "| Done:", converged)
     # Вывод: Epoch: 12 | Loss: 0.004282 | Done: false
 
-    # 2. Потоковый вывод в одну строку без автоматического переноса (print_raw)
-    print_raw("[STATUS] Loading weights")
-    for i in 0..3:
-        print_raw(".")
-    print(" OK")
-    # Вывод: [STATUS] Loading weights... OK
-
-    # 3. Конвертация чисел в строку str() с заданием точности для float
-    let hud_label = "LOSS: " + str(loss, precision = 4) + " (EP " + str(epoch) + ")"
-    print(hud_label)
-    # Вывод: LOSS: 0.0043 (EP 12)</pre>
+    # 2. Вывод в одну строку с print
+    print("[STATUS] Loading weights... OK", "| Epoch:", epoch, "Loss:", loss)</pre>
         </div>
 
         <!-- РАЗДЕЛ 2.8 -->
@@ -368,13 +359,11 @@ fn main():
             <pre>import mem
 
 fn swap_f32(a: ptr[f32], b: ptr[f32]):
-    let tmp = *a
-    *a = *b
-    *b = tmp
+    let tmp = a[0]
+    a[0] = b[0]
+    b[0] = tmp
 
 fn fill_buffer(buf: ptr[f32], count: i32, value: f32):
-    if buf == null:
-        return
     for i in 0..count:
         buf[i] = value      # прямая индексация по указателю без накладных расходов
 
@@ -386,10 +375,9 @@ fn main():
     swap_f32(&x, &y)
     print("x =", x, "y =", y)      # x = 99.5 y = 10.0
 
-    # Работа с нетипизированным указателем (аналог void* в C)
-    let arena = mem.Arena(1024 * 64)
-    let raw_ptr: ptr[u8] = arena.alloc[u8](256)
-    let float_view = raw_ptr as ptr[f32]
+    # Выделение памяти в линейной арене
+    let arena = mem.arena_create(1024 * 64)
+    let float_view = arena.alloc[f32](64)
 
     fill_buffer(float_view, 64, 1.5)
     print("First float:", float_view[0])

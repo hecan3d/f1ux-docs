@@ -247,128 +247,28 @@ f1x_libs = ["./vendor/physics_core.f1xlib"]</pre>
             <div class="code-bar"><span>src/main.f1x // COMPLETE REFERENCE APPLICATION</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import gfx
 import ml
-import math
-import input
 import mem
 
-const BOT_COUNT: i32 = 16
+fn main() -> i32:
+    let arena = mem.arena_create(1024 * 64)
+    defer arena.destroy()
 
-struct NeuralBot:
-    pos: vec3
-    vel: vec3
-    w1: tensor[f32, 4, 16]
-    w2: tensor[f32, 16, 2]
-    fitness: f32
+    let win = gfx.Window("F1UX // COMPLETE DEMO", 800, 600)
+    defer win.close()
 
-# Прямой проход нейросети бота: вход [1, 4] -> скрытый слой [1, 16] -> управление [1, 2]
-fn bot_decide(bot: ptr[NeuralBot], target: vec3) -> vec2:
+    let w1 = ml.randn([4, 8])
     let obs = ml.zeros([1, 4])
-    obs[0, 0] = (target.x - bot.pos.x) * 0.1
-    obs[0, 1] = (target.z - bot.pos.z) * 0.1
-    obs[0, 2] = bot.vel.x * 0.1
-    obs[0, 3] = bot.vel.z * 0.1
-
-    let hidden = ml.relu(obs @ bot.w1)
-    let out = ml.tanh(hidden @ bot.w2)
-
-    return vec2(out[0, 0], out[0, 1])
-
-fn reset_bot(bot: ptr[NeuralBot], idx: i32):
-    let angle = (idx as f32) * (360.0 / (BOT_COUNT as f32))
-    let rad = math.radians(angle)
-    bot.pos = vec3(math.cos(rad) * 8.0, 0.5, math.sin(rad) * 8.0)
-    bot.vel = vec3(0.0)
-    bot.w1 = ml.randn([4, 16], std = 0.6)
-    bot.w2 = ml.randn([16, 2], std = 0.6)
-    bot.fitness = 0.0
-
-fn main():
-    let win = gfx.Window("F1UX // NEURAL SWARM 3D", width = 1280, height = 720, vsync = true)
-    let cam = gfx.Camera3D(fov = 70.0, near = 0.1, far = 500.0)
-
-    # Строгий квадратный стиль интерфейса
-    win.set_style(gfx.Style(
-        bg_color = gfx.rgb(10, 10, 12),
-        border_color = gfx.rgb(40, 40, 45),
-        accent_color = gfx.rgb(255, 85, 0),
-        text_color = gfx.Color.White,
-        border_radius = 0.0,
-        padding = 12.0
-    ))
-
-    # Выделяем массив структур ботов в линейной арене
-    let arena = mem.Arena(4 * 1024 * 1024)
-    let bots = arena.alloc[NeuralBot](BOT_COUNT)
-
-    for i in 0..BOT_COUNT:
-        reset_bot(&bots[i], i)
-
-    let target = vec3(0.0, 0.5, 0.0)
-    let move_speed: f32 = 6.0
-    let cam_angle: f32 = 0.0
-    let paused = false
+    obs[0][0] = 0.5
+    let out = ml.silu(obs @ w1)
 
     while win.is_open():
-        let dt = win.delta_time()
-
-        # Перемещение цели клавишами WASD
-        if input.key_down(Key.W): target.z -= 6.0 * dt
-        if input.key_down(Key.S): target.z += 6.0 * dt
-        if input.key_down(Key.A): target.x -= 6.0 * dt
-        if input.key_down(Key.D): target.x += 6.0 * dt
-
-        # Мутация весов по нажатию R
-        if input.key_pressed(Key.R):
-            for i in 0..BOT_COUNT:
-                reset_bot(&bots[i], i)
-
-        # Шаг симуляции и нейросетевого управления
-        if not paused:
-            cam_angle += 12.0 * dt
-            for i in 0..BOT_COUNT:
-                let b = &bots[i]
-                let action = bot_decide(b, target)
-                b.vel.x = math.lerp(b.vel.x, action.x * move_speed, 5.0 * dt)
-                b.vel.z = math.lerp(b.vel.z, action.y * move_speed, 5.0 * dt)
-                b.pos += b.vel * dt
-
-                let dist = math.distance(b.pos, target)
-                b.fitness = 1.0 / (1.0 + dist)
-
-        # Орбитальная 3D-камера
-        let cam_rad = math.radians(cam_angle)
-        let eye = vec3(math.cos(cam_rad) * 18.0, 12.0, math.sin(cam_rad) * 18.0)
-        cam.look_at(eye, target = vec3(0.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0))
-
-        # --- Рендеринг 3D-сцены ---
-        win.clear(gfx.rgb(5, 5, 6))
-        win.begin_3d(cam)
-        win.draw_grid(slices = 24, spacing = 1.0, color = gfx.rgb(30, 32, 38))
-
-        # Отрисовка цели
-        win.draw_cube(pos = target, size = vec3(1.2), color = gfx.Color.Orange)
-
-        # Отрисовка всех 16 нейро-ботов
-        for i in 0..BOT_COUNT:
-            let b = &bots[i]
-            let col = gfx.Color.Cyan if b.fitness > 0.5 else gfx.Color.White
-            win.draw_cube(pos = b.pos, size = vec3(0.85), color = col)
-
-        win.end_3d()
-
-        # --- Панель управления UI ---
-        win.begin_panel("SWARM CONTROL", x = 20.0, y = 20.0, w = 260.0, h = 185.0)
-        win.text("FPS: " + str(win.fps()) + " | AGENTS: " + str(BOT_COUNT))
-        win.slider("MAX SPEED", &move_speed, min = 1.0, max = 20.0)
-        win.checkbox("PAUSE SIMULATION", &paused)
-        if win.button("MUTATE ALL [R]", w = 236.0, h = 32.0):
-            for i in 0..BOT_COUNT:
-                reset_bot(&bots[i], i)
-        win.end_panel()
-
+        win.clear(gfx.rgb(10, 10, 14))
+        win.draw_rect(340.0, 260.0, 120.0, 80.0, gfx.Color.Orange, radius = 8.0)
+        win.text("F1UX ACTIVE", x = 350.0, y = 290.0, size = 16.0, color = gfx.Color.Black)
         win.present()
 
-    arena.destroy()</pre>
+    print("Out[0][0]:", out[0][0])
+    return 0</pre>
         </div>
 
         <div class="xref-box">

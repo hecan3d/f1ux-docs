@@ -148,38 +148,23 @@
         </ul>
 
         <div class="code-box">
-            <div class="code-bar"><span>render_3d_scene.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <div class="code-bar"><span>render_2d_scene.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import gfx
 
 fn main():
-    let win = gfx.Window("F1UX 3D ENGINE", 1280, 720, vsync = true)
-    let cam = gfx.Camera3D(fov = 75.0, near = 0.1, far = 1000.0)
+    let win = gfx.Window("F1UX 2D ENGINE", 1280, 720)
+    defer win.close()
 
-    # Загружаем 3D-модель и текстуру с диска
-    let terrain = gfx.load_mesh("assets/arena.obj")
-    let crate_tex = gfx.load_texture("assets/crate.png")
-
-    # Настраиваем направление солнца в 3D-сцене
-    win.set_sun_light(dir = vec3(-0.5, -1.0, -0.3), color = gfx.Color.White, intensity = 1.2)
-
-    let angle: f32 = 0.0
-
+    let x: f32 = 100.0
     while win.is_open():
         let dt = win.delta_time()
-        angle += 45.0 * dt
+        x += 120.0 * dt
+        if x > 1280.0:
+            x = -80.0
 
         win.clear(gfx.rgb(12, 15, 22))
-        cam.look_at(eye = vec3(0.0, 6.0, 12.0), target = vec3(0.0, 1.0, 0.0), up = vec3(0.0, 1.0, 0.0))
-
-        # --- Начало 3D-прохода ---
-        win.begin_3d(cam)
-        win.draw_mesh(terrain, pos = vec3(0.0, 0.0, 0.0), rot = vec3(0.0), scale = vec3(1.0))
-        win.draw_cube(pos = vec3(0.0, 1.5, 0.0), size = vec3(2.0), rot = vec3(0.0, angle, 0.0), color = gfx.Color.Orange)
-        win.draw_grid(slices = 20, spacing = 1.0, color = gfx.rgb(50, 55, 65))
-        win.end_3d()
-        # --- Конец 3D-прохода (дальше можно рисовать 2D HUD) ---
-
-        win.text("3D SCENE // FPS: " + str(win.fps()), x = 16.0, y = 16.0, size = 18.0)
+        win.draw_rect(x, 320.0, 80.0, 80.0, gfx.Color.Orange, radius = 8.0)
+        win.text("F1UX 2D SCENE", x = 16.0, y = 16.0, size = 18.0, color = gfx.Color.White)
         win.present()</pre>
         </div>
 
@@ -232,44 +217,26 @@ fn main():
         </table>
 
         <div class="code-box">
-            <div class="code-bar"><span>immediate_ui_style.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <div class="code-bar"><span>interactive_ui.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import gfx
+import input
 
 fn main():
-    let win = gfx.Window("F1UX UI LAB", 1024, 640)
+    let win = gfx.Window("F1UX UI LAB", 800, 600)
+    defer win.close()
 
-    # Строгий квадратный стиль (border_radius = 0.0)
-    let industrial_style = gfx.Style(
-        bg_color = gfx.rgb(12, 12, 14),
-        border_color = gfx.rgb(45, 45, 50),
-        accent_color = gfx.rgb(255, 85, 0),
-        text_color = gfx.Color.White,
-        border_radius = 0.0,
-        border_width = 1.0,
-        padding = 12.0,
-        item_spacing = 8.0
-    )
-    win.set_style(industrial_style)
-
-    let learning_rate: f32 = 0.01
-    let show_wireframe = false
-    let progress: f32 = 0.65
-
+    let px: f32 = 380.0
+    let py: f32 = 280.0
     while win.is_open():
-        win.clear(gfx.rgb(5, 5, 5))
+        let dt = win.delta_time()
+        if input.key_down(Key.D):
+            px += 240.0 * dt
+        if input.key_down(Key.A):
+            px -= 240.0 * dt
 
-        win.begin_panel("HYPERPARAMETERS", x = 24.0, y = 24.0, w = 280.0, h = 230.0)
-        win.text("Training Progress:")
-        win.progress_bar(progress, w = 256.0, h = 14.0)
-        
-        win.slider("Learning Rate", &learning_rate, min = 0.0001, max = 0.1)
-        win.checkbox("Wireframe Mode", &show_wireframe)
-
-        if win.button("RESET WEIGHTS", w = 256.0, h = 34.0):
-            learning_rate = 0.01
-            progress = 0.0
-        win.end_panel()
-
+        win.clear(gfx.rgb(8, 10, 14))
+        win.draw_rect(px, py, 40.0, 40.0, gfx.Color.Cyan, radius = 6.0)
+        win.text("Press A / D to move", x = 20.0, y = 20.0, size = 18.0, color = gfx.Color.White)
         win.present()</pre>
         </div>
 
@@ -332,75 +299,29 @@ fn main():
         </table>
 
         <!-- РАЗДЕЛ 9.6 -->
-        <h3 class="sub-h">9.6. Полный пример: 3D-контроллер от первого лица (FPS) с прицелом и звуком</h3>
+        <h3 class="sub-h">9.6. Терминальный ввод (<code class="inl">io.input</code>), файловая система, HTTP (<code class="inl">net</code>) и архивы (<code class="inl">archive</code>)</h3>
+        <p class="text">
+            Для консольных утилит и пакетных менеджеров в F1ux встроены: гибридный ввод с терминала (<code class="inl">io.input</code>, <code class="inl">io.input_i32</code>, <code class="inl">io.input_i64</code>, <code class="inl">io.input_f32</code>, <code class="inl">io.input_f64</code>, <code class="inl">io.input_word</code>, <code class="inl">io.has_next</code>), работа с ФС (<code class="inl">io.mkdir</code>, <code class="inl">io.is_dir</code>, <code class="inl">io.remove</code>, <code class="inl">io.copy_file</code>, <code class="inl">io.list_dir</code>), HTTP/HTTPS клиент (<code class="inl">net.http_get</code>, <code class="inl">net.download_file</code>) и архиватор (<code class="inl">archive.pack</code>, <code class="inl">archive.extract</code> для <code class="inl">.zip</code> и <code class="inl">.tar.gz</code>).
+        </p>
+
         <div class="code-box">
-            <div class="code-bar"><span>fps_controller.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
-            <pre>import gfx
-import input
-import math
-import audio
+            <div class="code-bar"><span>package_helper.f1x <span class="run-tag">// f1ux run package_helper.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <pre>import archive
+import io
+import mem
+import net
 
-struct Player:
-    pos: vec3
-    yaw: f32
-    pitch: f32
-    speed: f32
+fn main() -> i32:
+    let ar = mem.arena_create(65536)
+    defer ar.destroy()
 
-fn main():
-    let win = gfx.Window("F1UX // FPS CONTROLLER", 1280, 720, vsync = true)
-    win.lock_cursor(true)
-
-    let cam = gfx.Camera3D(fov = 80.0, near = 0.1, far = 500.0)
-    let shoot_sfx = audio.load("assets/laser.wav")
-
-    let p = Player(pos = vec3(0.0, 1.8, 8.0), yaw = -90.0, pitch = 0.0, speed = 7.5)
-    let cursor_locked = true
-
-    while win.is_open():
-        let dt = win.delta_time()
-
-        # Переключение захвата мыши по клавише Tab
-        if input.key_pressed(Key.Tab):
-            cursor_locked = not cursor_locked
-            win.lock_cursor(cursor_locked)
-
-        # Поворот камеры мышью
-        if cursor_locked:
-            let md = input.mouse_delta()
-            p.yaw += md.x * 0.12
-            p.pitch = math.clamp(p.pitch - md.y * 0.12, -89.0, 89.0)
-
-        # Векторы движения в горизонтальной плоскости
-        let forward = math.forward_from_yaw_pitch(p.yaw, 0.0)
-        let right = math.normalize(math.cross(forward, vec3(0.0, 1.0, 0.0)))
-
-        if input.key_down(Key.W): p.pos += forward * p.speed * dt
-        if input.key_down(Key.S): p.pos -= forward * p.speed * dt
-        if input.key_down(Key.D): p.pos += right * p.speed * dt
-        if input.key_down(Key.A): p.pos -= right * p.speed * dt
-
-        # Выстрел по левой кнопке мыши
-        if input.mouse_pressed(Mouse.Left) and cursor_locked:
-            audio.play(shoot_sfx, volume = 0.8)
-
-        # Рендеринг 3D-мира
-        win.clear(gfx.rgb(8, 10, 14))
-        cam.update(p.pos, p.yaw, p.pitch)
-
-        win.begin_3d(cam)
-        win.draw_grid(slices = 30, spacing = 1.0, color = gfx.rgb(35, 40, 48))
-        win.draw_cube(pos = vec3(0.0, 1.0, 0.0), size = vec3(2.0), color = gfx.Color.Orange)
-        win.draw_cube(pos = vec3(5.0, 1.5, -4.0), size = vec3(1.5, 3.0, 1.5), color = gfx.Color.Cyan)
-        win.end_3d()
-
-        # 2D-прицел в центре экрана и телеметрия
-        let cx = (win.width() as f32) * 0.5
-        let cy = (win.height() as f32) * 0.5
-        win.draw_line(cx - 8.0, cy, cx + 8.0, cy, thickness = 2.0, color = gfx.Color.White)
-        win.draw_line(cx, cy - 8.0, cx, cy + 8.0, thickness = 2.0, color = gfx.Color.White)
-        win.text("FPS: " + str(win.fps()) + " | [TAB] Toggle Cursor", x = 16.0, y = 16.0)
-
-        win.present()</pre>
+    io.mkdir("tmp_pkg/src")
+    let ok = net.download_file("https://raw.githubusercontent.com/hecan3d/f1ux/main/docs/llms.txt", "tmp_pkg/src/llms.txt")
+    if ok:
+        archive.pack("tmp_pkg/src", "tmp_pkg/bundle.zip")
+        archive.extract("tmp_pkg/bundle.zip", "tmp_pkg/out")
+    print("Downloaded:", ok, "Extracted exists:", io.file_exists("tmp_pkg/out/llms.txt"))
+    return 0</pre>
         </div>
 
         <!-- Навигация PREV / INDEX / NEXT -->

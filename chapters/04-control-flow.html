@@ -85,12 +85,16 @@ fn check_pointer(buf: ptr[f32]):
     let is_sprint = true
     let base_speed: f32 = 5.0
 
-    # Вычисляется в f32 через инструкцию CMOV без ветвления
-    let current_speed = base_speed * 1.8 if is_sprint else base_speed
+    let current_speed = base_speed
+    if is_sprint:
+        current_speed = base_speed * 1.8
 
-    # Вложенные тернарные выражения (рекомендуется группировать скобками)
     let hp = 15
-    let status = "CRITICAL" if hp <= 20 else ("WOUNDED" if hp < 100 else "FULL")
+    let status = "FULL"
+    if hp <= 20:
+        status = "CRITICAL"
+    elif hp < 100:
+        status = "WOUNDED"
     print("Speed:", current_speed, "Status:", status)</pre>
         </div>
 

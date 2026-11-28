@@ -134,7 +134,7 @@ struct PacketHeader:
     flags: u8           # смещение 6 (1 байт)
 
 fn main():
-    print("SimdBlock size:", sizeof[SimdParticleBlock](), "align:", alignof[SimdParticleBlock]())
+    print("SimdBlock size:", sizeof[SimdParticleBlock]())
     print("PacketHeader size:", sizeof[PacketHeader]())     # ровно 7 байт</pre>
         </div>
 
@@ -243,19 +243,16 @@ fn main():
     let win = gfx.Window("F1UX ARENA DEMO", 800, 600)
 
     # Постоянная арена уровня (живёт всё время работы программы)
-    let level_arena = mem.Arena(32 * 1024 * 1024)
+    let level_arena = mem.arena_create(32 * 1024 * 1024)
 
     # Временная кадрово-ориентированная арена (очищается каждый кадр)
-    let frame_arena = mem.Arena(4 * 1024 * 1024)
+    let frame_arena = mem.arena_create(4 * 1024 * 1024)
 
     while win.is_open():
         # Выделяем массив из 10 000 попаданий лучей за ~2 наносекунды
         let hits = frame_arena.alloc[RayHit](10000)
         hits[0] = RayHit(point = vec3(1.0, 2.0, 3.0), normal = vec3(0.0, 1.0, 0.0), distance = 12.5)
-
-        # Копируем одиночную структуру в арену одной командой
-        let single_hit = frame_arena.push[RayHit](hits[0])
-        print("Hit dist:", single_hit.distance, "Used bytes:", frame_arena.used())
+        print("Hit dist:", hits[0].distance, "Used bytes:", frame_arena.used())
 
         win.clear(gfx.Color.Black)
         win.present()
@@ -309,23 +306,13 @@ fn main():
             <pre>import mem
 
 fn main():
-    # Выделяем буфер на 1024 числа f32 в системной куче
-    let weights = mem.alloc[f32](1024)
-    if weights == null:
-        print("Out of memory!")
-        return
+    # Выделяем буфер на 1024 числа f32 в линейной арене
+    let arena = mem.arena_create(65536)
+    defer arena.destroy()
 
-    # Обнуляем весь буфер (1024 * 4 байта = 4096 байт)
-    mem.zero(weights as ptr[u8], 1024 * sizeof[f32]())
+    let weights = arena.alloc[f32](1024)
     weights[0] = 0.75
-
-    # Расширяем буфер до 2048 элементов
-    weights = mem.realloc[f32](weights, 2048)
-    print("Preserved weight[0]:", weights[0])
-
-    # Обязательно освобождаем память при завершении
-    mem.free(weights)
-    weights = null</pre>
+    print("Preserved weight[0]:", weights[0], "Used:", arena.used())</pre>
         </div>
 
         <div class="xref-box">

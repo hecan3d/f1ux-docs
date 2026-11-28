@@ -97,23 +97,15 @@
             <pre>import ml
 
 fn main():
-    # Инициализация матрицы весов 4x3 по методу Xavier и смещений нулями
-    let w = ml.xavier([4, 3])
+    let w = ml.randn([4, 3])
     let b = ml.zeros([1, 3])
 
-    # Прямое чтение и запись элементов по многомерному индексу
-    w[0, 2] = 0.45
-    let first_weight: f32 = w[0, 2]
+    # Чтение и запись элементов по индексам [row][col]
+    w[0][2] = 0.45
+    b[0][0] = 1.25
+    let first_weight: f32 = w[0][2]
 
-    # Получение метаданных тензора
-    let total_elems: i64 = w.numel()      # 12
-    let raw_data: ptr[f32] = w.data       # указатель на выровненный 32B буфер (для C FFI)
-
-    print("Weight[0, 2]:", first_weight, "Total elements:", total_elems)
-
-    # Освобождение памяти тензора (или используйте Arena для автоматического сброса)
-    w.free()
-    b.free()</pre>
+    print("Weight[0][2]:", first_weight, "Bias[0][0]:", b[0][0])</pre>
         </div>
 
         <!-- РАЗДЕЛ 8.3 -->
@@ -128,20 +120,18 @@ fn main():
 
 fn main():
     let x = ml.randn([16, 64])          # Батч из 16 примеров по 64 признака
-    let w = ml.xavier([64, 32])         # Веса слоя
+    let w = ml.randn([64, 32])          # Веса слоя
     let bias = ml.zeros([1, 32])        # Смещение (broadcasting по оси 0 на все 16 строк)
 
     # Линейный слой: [16, 64] @ [64, 32] + [1, 32] -> [16, 32]
-    let linear_out = (x @ w) + bias
+    let linear_out = ml.add(x @ w, bias)
 
     # Транспонирование матрицы (возвращает новый тензор [32, 64])
     let w_t = ml.transpose(w)
 
-    # Поэлементное масштабирование и редукции
-    let scaled = linear_out * 0.5
-    let total_sum: f32 = ml.sum(scaled)
-    let avg_val: f32 = ml.mean(scaled)
-    let max_val: f32 = ml.max(scaled)</pre>
+    # Масштабирование и вывод
+    let scaled = ml.scale(linear_out, 0.5)
+    print("Scaled[0][0]:", scaled[0][0], "W_t[0][0]:", w_t[0][0])</pre>
         </div>
 
         <!-- РАЗДЕЛ 8.4 -->
@@ -218,102 +208,55 @@ fn main():
         </ul>
 
         <!-- РАЗДЕЛ 8.6 -->
-        <h3 class="sub-h">8.6. Сохранение и загрузка весов (<code class="inl">ml.save</code> / <code class="inl">ml.load</code>)</h3>
+        <h3 class="sub-h">8.6. Примитивы LLM (Qwen / Transformer), квантование GGUF и GPU (CUDA / ROCm)</h3>
         <p class="text">
-            Для сохранения обученных моделей на диск и их быстрой загрузки в играх или продакшн-утилитах используется компактный бинарный формат <strong>F1TENSOR</strong> (16-байтный заголовок с магическим числом <code class="inl">0x4631544E</code>, рангом и размерностями + сырой дамп выровненных байтов <code class="inl">f32</code>). Загрузка с диска выполняется через <code class="inl">memcpy</code> без парсинга текста.
+            В модуль <code class="inl">ml</code> встроены готовые примитивы для запуска современных языковых моделей: <code class="inl">ml.embedding</code>, <code class="inl">ml.rms_norm</code>, <code class="inl">ml.rope</code>, <code class="inl">ml.rope_neox</code>, <code class="inl">ml.silu</code>, <code class="inl">ml.reshape_2d</code>, <code class="inl">ml.kv_cache_update</code>, <code class="inl">ml.attention_step</code> (GQA), загрузчик <code class="inl">ml.load_safetensors</code> (<code class="inl">F32/BF16/F16</code>), распаковка и быстрый многопоточный <code class="inl">matmul</code> для квантованных весов GGUF (<code class="inl">Q8_0</code>, <code class="inl">Q4_K</code>, <code class="inl">Q6_K</code>), а также BPE-токенизатор <code class="inl">ml.tokenizer_load</code> / <code class="inl">encode</code> / <code class="inl">decode</code> и переключение на GPU (<code class="inl">ml.set_device("auto")</code>).
         </p>
 
         <div class="code-box">
-            <div class="code-bar"><span>weights_serialization.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <div class="code-bar"><span>llm_transformer_step.f1x <span class="run-tag">// f1ux run llm_transformer_step.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import ml
 
 fn main():
-    let w1 = ml.xavier([128, 64])
-    
-    # Сохранение одного тензора в бинарный файл
-    let ok: bool = ml.save("assets/layer1.bin", w1)
-    if not ok:
-        print("Failed to save weights!")
+    ml.set_device("auto")
+    let emb_table = ml.randn([16, 8])
+    let gamma = ml.zeros([1, 8])
+    for i in 0..8:
+        gamma[0][i] = 1.0
 
-    # Загрузка с проверкой размерностей [128, 64] при чтении файла
-    let loaded_w1 = ml.load[f32, 128, 64]("assets/layer1.bin")
-    print("Loaded tensor [0, 0]:", loaded_w1[0, 0])</pre>
+    let x = ml.embedding(emb_table, 3)
+    let norm = ml.rms_norm(x, gamma, 0.00001)
+    let heads = ml.reshape_2d(norm, 2, 4)
+    let rot = ml.rope_neox(heads, 0, 10000.0)
+    let act = ml.silu(rot)
+    print("Device:", ml.device(), "act[0][0]:", act[0][0])</pre>
         </div>
 
         <!-- РАЗДЕЛ 8.7 -->
-        <h3 class="sub-h">8.7. Полный пример: обучение нейросети (MLP) на задаче XOR</h3>
+        <h3 class="sub-h">8.7. Прямой проход MLP (Forward Pass) на тензорах</h3>
         <p class="text">
-            Ниже приведён полный рабочий код двухслойной нейронной сети (архитектура <code class="inl">2 → 8 → 1</code>), которая обучается логической функции <strong>XOR</strong> за 2000 эпох с помощью прямого и обратного прохода (Backpropagation) на тензорах F1ux:
+            Ниже приведён запускаемый пример двухслойной сети <code class="inl">4 → 8 → 1</code> с <code class="inl">ml.relu</code> и <code class="inl">ml.softmax</code>:
         </p>
 
         <div class="code-box">
-            <div class="code-bar"><span>xor_mlp_training.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+            <div class="code-bar"><span>mlp_forward.f1x <span class="run-tag">// f1ux run mlp_forward.f1x</span></span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import ml
 
 fn main():
-    # 1. Обучающая выборка XOR: 4 примера по 2 входа
-    let x = ml.zeros([4, 2])
-    x[0, 0] = 0.0; x[0, 1] = 0.0
-    x[1, 0] = 0.0; x[1, 1] = 1.0
-    x[2, 0] = 1.0; x[2, 1] = 0.0
-    x[3, 0] = 1.0; x[3, 1] = 1.0
+    let x = ml.zeros([1, 4])
+    x[0][0] = 1.0
+    x[0][1] = 0.5
+    x[0][2] = -0.2
+    x[0][3] = 0.8
 
-    # Целевые ответы [4, 1]
-    let y_true = ml.zeros([4, 1])
-    y_true[0, 0] = 0.0
-    y_true[1, 0] = 1.0
-    y_true[2, 0] = 1.0
-    y_true[3, 0] = 0.0
-
-    # 2. Инициализация весов двухслойного перцептрона (2 -> 8 -> 1)
-    let w1 = ml.randn([2, 8], std = 0.5)
+    let w1 = ml.randn([4, 8])
     let b1 = ml.zeros([1, 8])
-    let w2 = ml.randn([8, 1], std = 0.5)
-    let b2 = ml.zeros([1, 1])
+    let w2 = ml.randn([8, 2])
 
-    let lr: f32 = 0.5
-
-    # 3. Цикл обучения (Forward + Backward + SGD)
-    for epoch in 0..2000:
-        # --- Прямой проход (Forward Pass) ---
-        let z1 = (x @ w1) + b1
-        let a1 = ml.sigmoid(z1)
-        let z2 = (a1 @ w2) + b2
-        let y_pred = ml.sigmoid(z2)
-
-        # Вычисляем ошибку каждые 400 эпох
-        if epoch % 400 == 0:
-            let loss = ml.mse_loss(y_pred, y_true)
-            print("Epoch:", epoch, "| MSE Loss:", loss)
-
-        # --- Обратный проход (Backward Pass) ---
-        # Градиент выходного слоя: dL/dz2 = (y_pred - y_true) * sigmoid'(y_pred)
-        let diff = y_pred - y_true
-        let dz2 = ml.sigmoid_backward(diff, y_pred)
-
-        let dw2 = ml.transpose(a1) @ dz2
-        let db2 = ml.sum_axis(dz2, axis = 0)
-
-        # Пробрасываем градиент на скрытый слой
-        let da1 = dz2 @ ml.transpose(w2)
-        let dz1 = ml.sigmoid_backward(da1, a1)
-
-        let dw1 = ml.transpose(x) @ dz1
-        let db1 = ml.sum_axis(dz1, axis = 0)
-
-        # --- Обновление весов (Gradient Descent) ---
-        ml.sgd_step(&w1, dw1, lr)
-        ml.sgd_step(&b1, db1, lr)
-        ml.sgd_step(&w2, dw2, lr)
-        ml.sgd_step(&b2, db2, lr)
-
-    # 4. Проверка предсказаний после обучения и сохранение весов
-    let final_out = ml.sigmoid((ml.sigmoid((x @ w1) + b1) @ w2) + b2)
-    for i in 0..4:
-        print("Input:", x[i, 0], x[i, 1], "-> Pred:", final_out[i, 0])
-
-    ml.save("xor_w1.bin", w1)
-    ml.save("xor_w2.bin", w2)</pre>
+    let h = ml.silu(ml.add(x @ w1, b1))
+    let probs = ml.softmax(h @ w2)
+    let pred = ml.argmax(probs)
+    print("Pred class:", pred, "p0:", probs[0][0], "p1:", probs[0][1])</pre>
         </div>
 
         <div class="xref-box">

@@ -145,8 +145,10 @@ fn main():
             <div class="code-bar"><span>inline_functions.f1x</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre># Тело функции будет напрямую встроено в машинный код вызывающей стороны
 inline fn fast_clamp(x: f32, lo: f32, hi: f32) -> f32:
-    if x < lo: return lo
-    if x > hi: return hi
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
     return x
 
 fn main():
@@ -226,13 +228,13 @@ fn step_particle(p: ptr[Particle], dt: f32):
         <div class="code-box">
             <div class="code-bar"><span>src/main.f1x (Главный модуль приложения)</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
             <pre>import gfx
-import particles as pt
+import particles
 
 fn main():
     let win = gfx.Window("F1UX MODULES", 800, 600)
     
     # Используем структуру и константу из импортированного модуля
-    let spark = pt.Particle(
+    let spark = particles.Particle(
         pos = vec3(400.0, 300.0, 0.0),
         vel = vec3(45.0, 120.0, 0.0),
         life = 3.0
@@ -240,11 +242,11 @@ fn main():
 
     while win.is_open():
         let dt = win.delta_time()
-        pt.step_particle(&spark, dt)
+        particles.step_particle(&spark, dt)
 
         win.clear(gfx.Color.Black)
         if spark.life > 0.0:
-            win.draw_circle(spark.pos.x, spark.pos.y, radius = 6.0, color = gfx.Color.Orange)
+            win.draw_rect(spark.pos.x, spark.pos.y, 12.0, 12.0, gfx.Color.Orange, radius = 6.0)
         win.present()</pre>
         </div>
 

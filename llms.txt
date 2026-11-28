@@ -71,10 +71,12 @@ F1ux is a statically typed, compiled x86-64 systems/AI/game language with Python
   - `io.input_f32() -> f32` / `io.input_f32(prompt: str) -> f32`
   - `io.input_f64() -> f64` / `io.input_f64(prompt: str) -> f64`
   - `io.has_next() -> bool`
-- **File I/O:**
+- **File & Filesystem I/O:**
   - `io.read_file(path: str, arena: ptr[Arena]) -> slice[u8]`
   - `io.write_file(path: str, data: slice[u8]) -> bool`
   - `io.file_exists(path: str) -> bool`
+  - `io.mkdir(path: str) -> bool`, `io.is_dir(path: str) -> bool`, `io.remove(path: str) -> bool`
+  - `io.copy_file(src: str, dst: str) -> bool`, `io.list_dir(path: str, arena: ptr[Arena]) -> slice[str]`
 
 ### `import math`
 - Scalars: `math.abs(x)`, `math.min(a, b)`, `math.max(a, b)`, `math.clamp(x, lo, hi)`, `math.sqrt(x)`, `math.sin(x)`, `math.cos(x)`, `math.tan(x)`, `math.floor(x)`, `math.ceil(x)`
@@ -82,8 +84,12 @@ F1ux is a statically typed, compiled x86-64 systems/AI/game language with Python
 
 ### `import ml`
 - `ml.zeros([d0])` / `ml.zeros([d0, d1])` / `ml.randn([d0, d1])`
-- `a @ b` (matrix multiplication, static shape check `E002`, AVX2/FMA)
+- `a @ b` (matrix multiplication, static shape check `E002`, AVX2/FMA/SSE2 or CUDA/ROCm)
 - Indexing: `t[i][j]`
+- Device: `ml.has_cuda() -> bool`, `ml.has_rocm() -> bool`, `ml.set_device("cpu"|"cuda"|"rocm"|"auto") -> bool`, `ml.device() -> str`
+- Transformer / LLM ops: `ml.add(a, b)`, `ml.mul(a, b)`, `ml.scale(a, s)`, `ml.transpose(a)`, `ml.reshape_2d(a, rows, cols)`, `ml.silu(a)`, `ml.rms_norm(x, w, eps)`, `ml.softmax(a)`, `ml.rope(x, pos, theta)` (interleaved pairs `2*i, 2*i+1`), `ml.rope_neox(x, pos, theta)` (split-half `i, i+head_dim/2` for Qwen2/Qwen3 — reshape `[1, n_heads * head_dim]` to `[n_heads, head_dim]` first), `ml.embedding(table, id)`, `ml.argmax(a) -> i64`
+- KV-cache & GQA: `ml.kv_cache_update(cache, pos, vec)`, `ml.attention_step(q, k_cache, v_cache, pos, n_q_heads, n_kv_heads, head_dim)`
+- Weights & Tokenizer: `ml.load_safetensors(path, tensor_name)`, `ml.dequant_q8_0(raw: slice[u8], rows, cols)`, `ml.dequant_q4_k(raw: slice[u8], rows, cols)`, `ml.dequant_q6_k(raw: slice[u8], rows, cols)`, `ml.matmul_q8_0(a, w_q8: slice[u8], out_features)`, `ml.matmul_q4_k(a, w_q4: slice[u8], out_features)`, `ml.matmul_q6_k(a, w_q6: slice[u8], out_features)`, `ml.tokenizer_load(path) -> ptr[void]`, `ml.tokenizer_encode(tok, text, arena) -> slice[i64]`, `ml.tokenizer_decode(tok, id) -> str`
 
 ### `import gfx` and `import input`
 - `let win = gfx.Window(title: str, width: i32, height: i32)`
@@ -98,10 +104,12 @@ F1ux is a statically typed, compiled x86-64 systems/AI/game language with Python
 - `strings.trim(s: str) -> str`, `strings.split(s: str, delim: str, arena: ptr[Arena]) -> slice[str]`
 - `strings.parse_i64(s: str) -> i64`, `strings.parse_f32(s: str) -> f32`
 
-### `import thread`, `import net`, `import os`
+### `import thread`, `import net`, `import archive`, `import os`
 - `thread.spawn(fn_ptr, arg: ptr[u8]) -> ptr[void]`, `thread.join(t)`, `thread.cpu_count() -> i32`, `thread.sleep_ms(ms: i32)`
 - `thread.mutex_create() -> ptr[void]`, `thread.mutex_lock(m)`, `thread.mutex_unlock(m)`, `thread.mutex_destroy(m)`
 - `net.tcp_connect(host: str, port: i32) -> i64`, `net.tcp_listen(port: i32) -> i64`, `net.tcp_accept(srv: i64) -> i64`, `net.send(sock, data: slice[u8]) -> i32`, `net.recv(sock, buf: slice[u8]) -> i32`, `net.close(sock)`
+- `net.http_get(url: str, arena: ptr[Arena]) -> str`, `net.download_file(url: str, dest_path: str) -> bool`
+- `archive.pack(src_dir: str, archive_path: str) -> bool`, `archive.extract(archive_path: str, dest_dir: str) -> bool`
 - `os.args() -> slice[str]`, `os.env(name: str) -> str`, `os.exit(code: i32)`
 
 ## 6. Canonical Example
